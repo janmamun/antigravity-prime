@@ -1,0 +1,2018 @@
+{
+  "capital": 112.09777780983092,
+  "initial_capital": 100,
+  "total_pnl": 12.0979,
+  "total_fees_paid": 0.4196,
+  "total_wins": 115,
+  "total_losses": 119,
+  "win_rate": 49.1,
+  "last_updated": "2026-11-26T19:15:43.843396",
+  "trades": [
+    {
+      "symbol": "PUMP/USDT:USDT",
+      "side": "SELL",
+      "entry": 0.0021,
+      "exit": 0.002,
+      "result": "WIN",
+      "pnl": 0.4049,
+      "timestamp": "2026-07-28T14:00:30.522257"
+    },
+    {
+      "symbol": "BNB/USDT:USDT",
+      "side": "SELL",
+      "entry": 565.27,
+      "exit": 565.88,
+      "result": "LOSS",
+      "pnl": -0.053,
+      "timestamp": "2026-07-28T14:31:40.132545"
+    },
+    {
+      "symbol": "SUI/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.6819,
+      "exit": 0.681,
+      "result": "LOSS",
+      "pnl": -0.0648,
+      "timestamp": "2026-07-28T14:48:13.560052"
+    },
+    {
+      "symbol": "AVAX/USDT:USDT",
+      "side": "BUY",
+      "entry": 6.437,
+      "exit": 6.471,
+      "result": "WIN",
+      "pnl": 0.2593,
+      "timestamp": "2026-07-28T17:53:17.685187"
+    },
+    {
+      "symbol": "ETH/USDT:USDT",
+      "side": "SELL",
+      "entry": 1879.8,
+      "exit": 1876.9,
+      "result": "WIN",
+      "pnl": 0.0757,
+      "timestamp": "2026-07-28T17:53:20.188114"
+    },
+    {
+      "symbol": "MORPHO/USDT:USDT",
+      "side": "BUY",
+      "entry": 1.9977,
+      "exit": 1.9897,
+      "result": "LOSS",
+      "pnl": -0.1971,
+      "timestamp": "2026-07-28T21:59:10.755140"
+    },
+    {
+      "symbol": "SLP/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0005,
+      "exit": 0.0005,
+      "result": "LOSS",
+      "pnl": -0.2076,
+      "timestamp": "2026-07-28T22:00:22.534117"
+    },
+    {
+      "symbol": "DOGE/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0709,
+      "exit": 0.0706,
+      "result": "LOSS",
+      "pnl": -0.2012,
+      "timestamp": "2026-07-28T22:01:14.154315"
+    },
+    {
+      "symbol": "PUMP/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.002,
+      "exit": 0.002,
+      "result": "LOSS",
+      "pnl": -0.2897,
+      "timestamp": "2026-07-28T22:30:14.273493"
+    },
+    {
+      "symbol": "GPS/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0096,
+      "exit": 0.0096,
+      "result": "LOSS",
+      "pnl": -0.2032,
+      "timestamp": "2026-07-28T22:35:50.114822"
+    },
+    {
+      "symbol": "ETH/USDT:USDT",
+      "side": "SELL",
+      "entry": 1892.99,
+      "exit": 1908.4,
+      "result": "LOSS",
+      "pnl": -0.3961,
+      "timestamp": "2026-07-29T19:05:51.217061"
+    },
+    {
+      "symbol": "ETH/USDT:USDT",
+      "side": "SELL",
+      "entry": 1898.31,
+      "exit": 1906.21,
+      "result": "LOSS",
+      "pnl": -0.2017,
+      "timestamp": "2026-07-29T19:29:09.425431"
+    },
+    {
+      "symbol": "DOGE/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0705,
+      "exit": 0.0701,
+      "result": "LOSS",
+      "pnl": -0.2401,
+      "timestamp": "2026-07-29T19:55:53.196606"
+    },
+    {
+      "symbol": "SLP/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0005,
+      "exit": 0.0005,
+      "result": "LOSS",
+      "pnl": -0.2028,
+      "timestamp": "2026-07-29T19:57:13.748720"
+    },
+    {
+      "symbol": "PAXG/USDT:USDT",
+      "side": "BUY",
+      "entry": 4003.5,
+      "exit": 4006.68,
+      "result": "WIN",
+      "pnl": 0.0382,
+      "timestamp": "2026-07-29T21:28:36.558767"
+    },
+    {
+      "symbol": "AVAX/USDT:USDT",
+      "side": "BUY",
+      "entry": 6.377,
+      "exit": 6.37,
+      "result": "LOSS",
+      "pnl": -0.0528,
+      "timestamp": "2026-07-29T21:28:37.034778"
+    },
+    {
+      "symbol": "DOGE/USDT:USDT",
+      "side": "SELL",
+      "entry": 0.0701,
+      "exit": 0.0701,
+      "result": "LOSS",
+      "pnl": -0.0344,
+      "timestamp": "2026-07-29T21:28:37.099452"
+    },
+    {
+      "symbol": "SENT/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0122,
+      "exit": 0.0121,
+      "result": "LOSS",
+      "pnl": -0.1974,
+      "timestamp": "2026-07-29T21:39:55.592647"
+    },
+    {
+      "symbol": "WCT/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0353,
+      "exit": 0.0352,
+      "result": "LOSS",
+      "pnl": -0.2039,
+      "timestamp": "2026-07-29T22:05:29.548966"
+    },
+    {
+      "symbol": "XRP/USDT:USDT",
+      "side": "BUY",
+      "entry": 1.0715,
+      "exit": 1.0672,
+      "result": "LOSS",
+      "pnl": -0.1927,
+      "timestamp": "2026-07-29T22:13:32.525687"
+    },
+    {
+      "symbol": "ENSO/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.8623,
+      "exit": 0.8693,
+      "result": "WIN",
+      "pnl": 0.3898,
+      "timestamp": "2026-07-29T22:18:41.188033"
+    },
+    {
+      "symbol": "SOL/USDT:USDT",
+      "side": "SELL",
+      "entry": 72.89,
+      "exit": 73.19,
+      "result": "LOSS",
+      "pnl": -0.1968,
+      "timestamp": "2026-07-29T22:25:40.961837"
+    },
+    {
+      "symbol": "GPS/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0096,
+      "exit": 0.0096,
+      "result": "WIN",
+      "pnl": 0.01,
+      "timestamp": "2026-07-29T23:09:34.538195"
+    },
+    {
+      "symbol": "INIT/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0476,
+      "exit": 0.0479,
+      "result": "WIN",
+      "pnl": 0.302,
+      "timestamp": "2026-07-29T23:24:23.729629"
+    },
+    {
+      "symbol": "ETH/USDT:USDT",
+      "side": "BUY",
+      "entry": 1902.17,
+      "exit": 1922.59,
+      "result": "WIN",
+      "pnl": 0.5144,
+      "timestamp": "2026-07-29T23:30:02.974518"
+    },
+    {
+      "symbol": "SOL/USDT:USDT",
+      "side": "BUY",
+      "entry": 73.68,
+      "exit": 74.76,
+      "result": "WIN",
+      "pnl": 0.7046,
+      "timestamp": "2026-07-30T21:43:00.857151"
+    },
+    {
+      "symbol": "ETH/USDT:USDT",
+      "side": "BUY",
+      "entry": 1926.84,
+      "exit": 1923.5,
+      "result": "LOSS",
+      "pnl": -0.0838,
+      "timestamp": "2026-07-30T21:43:00.889549"
+    },
+    {
+      "symbol": "DOGE/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0706,
+      "exit": 0.0706,
+      "result": "LOSS",
+      "pnl": -0.0272,
+      "timestamp": "2026-07-30T21:43:01.471781"
+    },
+    {
+      "symbol": "PAXG/USDT:USDT",
+      "side": "SELL",
+      "entry": 4105.35,
+      "exit": 4099.51,
+      "result": "WIN",
+      "pnl": 0.0692,
+      "timestamp": "2026-07-30T22:35:53.863998"
+    },
+    {
+      "symbol": "SUI/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.7012,
+      "exit": 0.7028,
+      "result": "WIN",
+      "pnl": 0.111,
+      "timestamp": "2026-07-30T23:00:43.379419"
+    },
+    {
+      "symbol": "SUI/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.7071,
+      "exit": 0.7042,
+      "result": "LOSS",
+      "pnl": -0.1998,
+      "timestamp": "2026-07-30T23:22:06.719724"
+    },
+    {
+      "symbol": "KAIA/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0273,
+      "exit": 0.0276,
+      "result": "WIN",
+      "pnl": 0.4088,
+      "timestamp": "2026-07-30T23:38:40.286151"
+    },
+    {
+      "symbol": "BNB/USDT:USDT",
+      "side": "BUY",
+      "entry": 596.12,
+      "exit": 594.49,
+      "result": "LOSS",
+      "pnl": -0.1332,
+      "timestamp": "2026-07-30T23:43:23.467899"
+    },
+    {
+      "symbol": "GPS/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0093,
+      "exit": 0.0094,
+      "result": "WIN",
+      "pnl": 0.5147,
+      "timestamp": "2026-07-30T23:46:00.483594"
+    },
+    {
+      "symbol": "DOGE/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0709,
+      "exit": 0.0708,
+      "result": "LOSS",
+      "pnl": -0.0687,
+      "timestamp": "2026-07-30T23:46:45.269200"
+    },
+    {
+      "symbol": "GPS/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0094,
+      "exit": 0.0095,
+      "result": "WIN",
+      "pnl": 0.4075,
+      "timestamp": "2026-07-30T23:47:06.697077"
+    },
+    {
+      "symbol": "MEME/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0005,
+      "exit": 0.0005,
+      "result": "WIN",
+      "pnl": 0.1143,
+      "timestamp": "2026-08-01T02:27:27.194918"
+    },
+    {
+      "symbol": "INIT/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0492,
+      "exit": 0.0495,
+      "result": "WIN",
+      "pnl": 0.3402,
+      "timestamp": "2026-08-01T03:47:51.670039"
+    },
+    {
+      "symbol": "GPS/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0093,
+      "exit": 0.0093,
+      "result": "LOSS",
+      "pnl": -0.2063,
+      "timestamp": "2026-08-01T03:47:51.971933"
+    },
+    {
+      "symbol": "MORPHO/USDT:USDT",
+      "side": "BUY",
+      "entry": 1.9829,
+      "exit": 1.9846,
+      "result": "WIN",
+      "pnl": 0.0423,
+      "timestamp": "2026-08-01T09:36:20.765320"
+    },
+    {
+      "symbol": "BNB/USDT:USDT",
+      "side": "BUY",
+      "entry": 587.28,
+      "exit": 585.26,
+      "result": "LOSS",
+      "pnl": -0.1697,
+      "timestamp": "2026-08-01T12:30:18.056962"
+    },
+    {
+      "symbol": "SOMI/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0859,
+      "exit": 0.0862,
+      "result": "WIN",
+      "pnl": 0.1723,
+      "timestamp": "2026-08-01T12:45:37.539779"
+    },
+    {
+      "symbol": "NOM/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0015,
+      "exit": 0.0014,
+      "result": "LOSS",
+      "pnl": -0.1358,
+      "timestamp": "2026-08-01T15:42:26.320558"
+    },
+    {
+      "symbol": "PUMP/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0022,
+      "exit": 0.0022,
+      "result": "LOSS",
+      "pnl": -0.2051,
+      "timestamp": "2026-08-01T16:31:12.193839"
+    },
+    {
+      "symbol": "BNB/USDT:USDT",
+      "side": "BUY",
+      "entry": 579.6,
+      "exit": 580.4,
+      "result": "WIN",
+      "pnl": 0.068,
+      "timestamp": "2026-08-01T17:07:59.301645"
+    },
+    {
+      "symbol": "PAXG/USDT:USDT",
+      "side": "SELL",
+      "entry": 4044.86,
+      "exit": 4044.87,
+      "result": "LOSS",
+      "pnl": -0.0001,
+      "timestamp": "2026-08-01T17:57:52.111710"
+    },
+    {
+      "symbol": "KAIA/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0266,
+      "exit": 0.0265,
+      "result": "LOSS",
+      "pnl": -0.0556,
+      "timestamp": "2026-08-02T04:27:47.691416"
+    },
+    {
+      "symbol": "KAIA/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0263,
+      "exit": 0.0262,
+      "result": "LOSS",
+      "pnl": -0.0935,
+      "timestamp": "2026-08-02T09:36:52.001538"
+    },
+    {
+      "symbol": "WCT/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.036,
+      "exit": 0.0359,
+      "result": "LOSS",
+      "pnl": -0.1365,
+      "timestamp": "2026-08-02T09:36:52.286204"
+    },
+    {
+      "symbol": "ENSO/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.9089,
+      "exit": 0.8974,
+      "result": "LOSS",
+      "pnl": -0.6206,
+      "timestamp": "2026-08-02T14:08:08.286766"
+    },
+    {
+      "symbol": "BNB/USDT:USDT",
+      "side": "BUY",
+      "entry": 590.49,
+      "exit": 589.38,
+      "result": "LOSS",
+      "pnl": -0.0916,
+      "timestamp": "2026-08-02T22:06:55.065581"
+    },
+    {
+      "symbol": "ENSO/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.92,
+      "exit": 0.9208,
+      "result": "WIN",
+      "pnl": 0.0424,
+      "timestamp": "2026-08-02T22:21:47.115864"
+    },
+    {
+      "symbol": "SENT/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0137,
+      "exit": 0.0137,
+      "result": "LOSS",
+      "pnl": -0.0356,
+      "timestamp": "2026-08-02T23:48:17.095201"
+    },
+    {
+      "symbol": "SENT/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0137,
+      "exit": 0.0136,
+      "result": "LOSS",
+      "pnl": -0.3199,
+      "timestamp": "2026-08-03T00:50:39.032101"
+    },
+    {
+      "symbol": "PUMP/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0022,
+      "exit": 0.0022,
+      "result": "WIN",
+      "pnl": 0.4007,
+      "timestamp": "2026-08-03T20:54:57.514680"
+    },
+    {
+      "symbol": "SUI/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.6941,
+      "exit": 0.6955,
+      "result": "WIN",
+      "pnl": 0.0979,
+      "timestamp": "2026-08-03T21:22:40.320405"
+    },
+    {
+      "symbol": "AVAX/USDT:USDT",
+      "side": "BUY",
+      "entry": 6.577,
+      "exit": 6.58,
+      "result": "WIN",
+      "pnl": 0.0223,
+      "timestamp": "2026-08-03T22:37:45.407338"
+    },
+    {
+      "symbol": "PUMP/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0022,
+      "exit": 0.0024,
+      "result": "WIN",
+      "pnl": 3.8757,
+      "timestamp": "2026-08-08T19:43:48.773396"
+    },
+    {
+      "symbol": "GPS/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0099,
+      "exit": 0.0098,
+      "result": "LOSS",
+      "pnl": -0.3602,
+      "timestamp": "2026-08-08T22:48:45.314991"
+    },
+    {
+      "symbol": "ETH/USDT:USDT",
+      "side": "BUY",
+      "entry": 1920.47,
+      "exit": 1920.24,
+      "result": "LOSS",
+      "pnl": -0.0061,
+      "timestamp": "2026-08-09T00:25:41.896542"
+    },
+    {
+      "symbol": "ETH/USDT:USDT",
+      "side": "SELL",
+      "entry": 1917.74,
+      "exit": 1915.68,
+      "result": "WIN",
+      "pnl": 0.0543,
+      "timestamp": "2026-08-09T03:52:27.883633"
+    },
+    {
+      "symbol": "NOM/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0017,
+      "exit": 0.0018,
+      "result": "WIN",
+      "pnl": 2.596,
+      "timestamp": "2026-08-09T03:52:30.778238"
+    },
+    {
+      "symbol": "XRP/USDT:USDT",
+      "side": "BUY",
+      "entry": 1.0372,
+      "exit": 1.04,
+      "result": "WIN",
+      "pnl": 0.14,
+      "timestamp": "2026-08-09T09:42:36.316292"
+    },
+    {
+      "symbol": "XRP/USDT:USDT",
+      "side": "SELL",
+      "entry": 1.032,
+      "exit": 1.0329,
+      "result": "LOSS",
+      "pnl": -0.0453,
+      "timestamp": "2026-08-09T12:23:34.796370"
+    },
+    {
+      "symbol": "SENT/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0135,
+      "exit": 0.0134,
+      "result": "LOSS",
+      "pnl": -0.2698,
+      "timestamp": "2026-08-09T12:56:42.460454"
+    },
+    {
+      "symbol": "PAXG/USDT:USDT",
+      "side": "SELL",
+      "entry": 4352.5,
+      "exit": 4352.52,
+      "result": "LOSS",
+      "pnl": -0.0002,
+      "timestamp": "2026-08-09T20:53:51.436246"
+    },
+    {
+      "symbol": "BTC/USDT:USDT",
+      "side": "SELL",
+      "entry": 65165.8,
+      "exit": 65185.3,
+      "result": "LOSS",
+      "pnl": -0.0155,
+      "timestamp": "2026-08-09T21:49:10.149156"
+    },
+    {
+      "symbol": "ETH/USDT:USDT",
+      "side": "BUY",
+      "entry": 1919.88,
+      "exit": 1921.32,
+      "result": "WIN",
+      "pnl": 0.0388,
+      "timestamp": "2026-08-09T22:05:35.598251"
+    },
+    {
+      "symbol": "INIT/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0545,
+      "exit": 0.055,
+      "result": "WIN",
+      "pnl": 0.4179,
+      "timestamp": "2026-08-09T22:05:35.996626"
+    },
+    {
+      "symbol": "NOM/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0017,
+      "exit": 0.0017,
+      "result": "LOSS",
+      "pnl": -0.0611,
+      "timestamp": "2026-08-10T00:35:21.144229"
+    },
+    {
+      "symbol": "BNB/USDT:USDT",
+      "side": "SELL",
+      "entry": 602.97,
+      "exit": 603.41,
+      "result": "LOSS",
+      "pnl": -0.0379,
+      "timestamp": "2026-08-10T06:35:25.056578"
+    },
+    {
+      "symbol": "PAXG/USDT:USDT",
+      "side": "BUY",
+      "entry": 4366.38,
+      "exit": 4370.75,
+      "result": "WIN",
+      "pnl": 0.052,
+      "timestamp": "2026-08-10T22:03:37.588593"
+    },
+    {
+      "symbol": "MORPHO/USDT:USDT",
+      "side": "BUY",
+      "entry": 1.9331,
+      "exit": 1.9374,
+      "result": "WIN",
+      "pnl": 0.1156,
+      "timestamp": "2026-08-11T03:33:39.327973"
+    },
+    {
+      "symbol": "KAIA/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0268,
+      "exit": 0.0268,
+      "result": "WIN",
+      "pnl": 0.0194,
+      "timestamp": "2026-08-11T06:16:57.731548"
+    },
+    {
+      "symbol": "WCT/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0364,
+      "exit": 0.0365,
+      "result": "WIN",
+      "pnl": 0.0428,
+      "timestamp": "2026-08-11T06:27:11.813973"
+    },
+    {
+      "symbol": "PUMP/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0028,
+      "exit": 0.0028,
+      "result": "LOSS",
+      "pnl": -0.0735,
+      "timestamp": "2026-08-11T06:54:25.513582"
+    },
+    {
+      "symbol": "INIT/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0528,
+      "exit": 0.0529,
+      "result": "WIN",
+      "pnl": 0.1381,
+      "timestamp": "2026-08-11T06:56:17.962224"
+    },
+    {
+      "symbol": "BNB/USDT:USDT",
+      "side": "BUY",
+      "entry": 600.8,
+      "exit": 600.75,
+      "result": "LOSS",
+      "pnl": -0.0043,
+      "timestamp": "2026-08-11T07:05:45.854599"
+    },
+    {
+      "symbol": "ENSO/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.9955,
+      "exit": 1.006,
+      "result": "WIN",
+      "pnl": 0.5496,
+      "timestamp": "2026-08-11T11:08:22.775856"
+    },
+    {
+      "symbol": "KAIA/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0268,
+      "exit": 0.0266,
+      "result": "LOSS",
+      "pnl": -0.3883,
+      "timestamp": "2026-08-11T11:08:22.853394"
+    },
+    {
+      "symbol": "AVAX/USDT:USDT",
+      "side": "SELL",
+      "entry": 6.405,
+      "exit": 6.331,
+      "result": "WIN",
+      "pnl": 0.6029,
+      "timestamp": "2026-08-11T17:52:08.479191"
+    },
+    {
+      "symbol": "BTC/USDT:USDT",
+      "side": "SELL",
+      "entry": 63735.7,
+      "exit": 63562.6,
+      "result": "WIN",
+      "pnl": 0.1425,
+      "timestamp": "2026-08-11T18:37:44.454302"
+    },
+    {
+      "symbol": "SUI/USDT:USDT",
+      "side": "SELL",
+      "entry": 0.6729,
+      "exit": 0.6778,
+      "result": "LOSS",
+      "pnl": -0.3822,
+      "timestamp": "2026-08-11T19:10:18.859718"
+    },
+    {
+      "symbol": "ETH/USDT:USDT",
+      "side": "SELL",
+      "entry": 1889.5,
+      "exit": 1890.65,
+      "result": "LOSS",
+      "pnl": -0.0319,
+      "timestamp": "2026-08-12T08:35:21.450513"
+    },
+    {
+      "symbol": "KAIA/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.026,
+      "exit": 0.026,
+      "result": "LOSS",
+      "pnl": -0.0201,
+      "timestamp": "2026-08-13T16:58:10.403537"
+    },
+    {
+      "symbol": "BTC/USDT:USDT",
+      "side": "SELL",
+      "entry": 63290.0,
+      "exit": 63087.2,
+      "result": "WIN",
+      "pnl": 0.1677,
+      "timestamp": "2026-08-13T20:01:31.128420"
+    },
+    {
+      "symbol": "MEME/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0005,
+      "exit": 0.0005,
+      "result": "WIN",
+      "pnl": 0.4775,
+      "timestamp": "2026-08-13T21:14:33.866266"
+    },
+    {
+      "symbol": "SENT/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0129,
+      "exit": 0.013,
+      "result": "WIN",
+      "pnl": 0.122,
+      "timestamp": "2026-08-13T23:04:19.609627"
+    },
+    {
+      "symbol": "LINK/USDT:USDT",
+      "side": "BUY",
+      "entry": 8.864,
+      "exit": 8.889,
+      "result": "WIN",
+      "pnl": 0.1487,
+      "timestamp": "2026-08-14T01:08:02.415838"
+    },
+    {
+      "symbol": "PUMP/USDT:USDT",
+      "side": "SELL",
+      "entry": 0.0028,
+      "exit": 0.0028,
+      "result": "WIN",
+      "pnl": 0.2264,
+      "timestamp": "2026-08-14T22:05:02.711818"
+    },
+    {
+      "symbol": "WCT/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0336,
+      "exit": 0.0337,
+      "result": "WIN",
+      "pnl": 0.1418,
+      "timestamp": "2026-08-15T02:08:17.498256"
+    },
+    {
+      "symbol": "NOM/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0016,
+      "exit": 0.0016,
+      "result": "LOSS",
+      "pnl": -0.2978,
+      "timestamp": "2026-08-15T08:52:05.246488"
+    },
+    {
+      "symbol": "PUMP/USDT:USDT",
+      "side": "SELL",
+      "entry": 0.0028,
+      "exit": 0.0028,
+      "result": "LOSS",
+      "pnl": -0.3264,
+      "timestamp": "2026-08-15T15:25:21.784235"
+    },
+    {
+      "symbol": "DOGE/USDT:USDT",
+      "side": "SELL",
+      "entry": 0.07,
+      "exit": 0.07,
+      "result": "WIN",
+      "pnl": 0.0226,
+      "timestamp": "2026-08-15T15:42:13.236816"
+    },
+    {
+      "symbol": "BTC/USDT:USDT",
+      "side": "BUY",
+      "entry": 63020.1,
+      "exit": 63081.9,
+      "result": "WIN",
+      "pnl": 0.0517,
+      "timestamp": "2026-08-15T18:49:14.210920"
+    },
+    {
+      "symbol": "XRP/USDT:USDT",
+      "side": "SELL",
+      "entry": 1.001,
+      "exit": 1.0013,
+      "result": "LOSS",
+      "pnl": -0.0158,
+      "timestamp": "2026-08-16T03:57:50.148785"
+    },
+    {
+      "symbol": "MORPHO/USDT:USDT",
+      "side": "BUY",
+      "entry": 1.9546,
+      "exit": 1.9569,
+      "result": "WIN",
+      "pnl": 0.062,
+      "timestamp": "2026-08-16T05:52:40.469424"
+    },
+    {
+      "symbol": "DOGE/USDT:USDT",
+      "side": "SELL",
+      "entry": 0.0696,
+      "exit": 0.0697,
+      "result": "LOSS",
+      "pnl": -0.0986,
+      "timestamp": "2026-08-16T09:54:17.534576"
+    },
+    {
+      "symbol": "MORPHO/USDT:USDT",
+      "side": "BUY",
+      "entry": 1.9664,
+      "exit": 1.9681,
+      "result": "WIN",
+      "pnl": 0.0455,
+      "timestamp": "2026-08-16T11:37:21.876198"
+    },
+    {
+      "symbol": "DOGE/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0699,
+      "exit": 0.0699,
+      "result": "WIN",
+      "pnl": 0.0151,
+      "timestamp": "2026-08-16T16:43:55.530235"
+    },
+    {
+      "symbol": "ETH/USDT:USDT",
+      "side": "SELL",
+      "entry": 1881.56,
+      "exit": 1882.51,
+      "result": "LOSS",
+      "pnl": -0.0266,
+      "timestamp": "2026-08-16T17:58:56.755707"
+    },
+    {
+      "symbol": "WCT/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0344,
+      "exit": 0.0344,
+      "result": "WIN",
+      "pnl": 0.0613,
+      "timestamp": "2026-08-16T19:32:23.225482"
+    },
+    {
+      "symbol": "GPS/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0102,
+      "exit": 0.0103,
+      "result": "WIN",
+      "pnl": 0.4743,
+      "timestamp": "2026-08-17T02:16:35.549660"
+    },
+    {
+      "symbol": "GPS/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0103,
+      "exit": 0.0106,
+      "result": "WIN",
+      "pnl": 1.3448,
+      "timestamp": "2026-08-17T02:22:44.770734"
+    },
+    {
+      "symbol": "XRP/USDT:USDT",
+      "side": "SELL",
+      "entry": 1.0003,
+      "exit": 0.9978,
+      "result": "WIN",
+      "pnl": 0.1341,
+      "timestamp": "2026-08-17T12:06:05.527837"
+    },
+    {
+      "symbol": "MORPHO/USDT:USDT",
+      "side": "BUY",
+      "entry": 2.1056,
+      "exit": 2.1439,
+      "result": "WIN",
+      "pnl": 0.9768,
+      "timestamp": "2026-08-17T18:12:12.486087"
+    },
+    {
+      "symbol": "DOGE/USDT:USDT",
+      "side": "SELL",
+      "entry": 0.0701,
+      "exit": 0.0699,
+      "result": "WIN",
+      "pnl": 0.1777,
+      "timestamp": "2026-08-18T05:16:10.472218"
+    },
+    {
+      "symbol": "NOM/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0016,
+      "exit": 0.0016,
+      "result": "WIN",
+      "pnl": 0.4662,
+      "timestamp": "2026-08-18T10:15:14.379889"
+    },
+    {
+      "symbol": "KAIA/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0225,
+      "exit": 0.0224,
+      "result": "LOSS",
+      "pnl": -0.1931,
+      "timestamp": "2026-08-18T10:47:01.537220"
+    },
+    {
+      "symbol": "BTC/USDT:USDT",
+      "side": "BUY",
+      "entry": 64295.2,
+      "exit": 64219.2,
+      "result": "LOSS",
+      "pnl": -0.0642,
+      "timestamp": "2026-08-18T10:47:01.745586"
+    },
+    {
+      "symbol": "SOL/USDT:USDT",
+      "side": "BUY",
+      "entry": 76.17,
+      "exit": 76.36,
+      "result": "WIN",
+      "pnl": 0.136,
+      "timestamp": "2026-08-18T14:43:43.559332"
+    },
+    {
+      "symbol": "KAIA/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0223,
+      "exit": 0.0223,
+      "result": "WIN",
+      "pnl": 0.0733,
+      "timestamp": "2026-08-18T15:24:12.739860"
+    },
+    {
+      "symbol": "KAIA/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0332,
+      "exit": 0.033,
+      "result": "LOSS",
+      "pnl": -0.3286,
+      "timestamp": "2026-08-28T11:26:15.435383"
+    },
+    {
+      "symbol": "INIT/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0553,
+      "exit": 0.0551,
+      "result": "LOSS",
+      "pnl": -0.2267,
+      "timestamp": "2026-08-28T11:31:20.163918"
+    },
+    {
+      "symbol": "MEME/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0005,
+      "exit": 0.0005,
+      "result": "LOSS",
+      "pnl": -0.2974,
+      "timestamp": "2026-08-28T12:09:50.222610"
+    },
+    {
+      "symbol": "SOL/USDT:USDT",
+      "side": "SELL",
+      "entry": 106.44,
+      "exit": 106.93,
+      "result": "LOSS",
+      "pnl": -0.2489,
+      "timestamp": "2026-08-28T12:12:20.709640"
+    },
+    {
+      "symbol": "DOGE/USDT:USDT",
+      "side": "SELL",
+      "entry": 0.0873,
+      "exit": 0.0876,
+      "result": "LOSS",
+      "pnl": -0.2168,
+      "timestamp": "2026-08-28T12:12:26.920534"
+    },
+    {
+      "symbol": "ETH/USDT:USDT",
+      "side": "BUY",
+      "entry": 2479.9,
+      "exit": 2485.54,
+      "result": "WIN",
+      "pnl": 0.123,
+      "timestamp": "2026-08-28T12:40:37.103132"
+    },
+    {
+      "symbol": "GPS/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0095,
+      "exit": 0.0095,
+      "result": "LOSS",
+      "pnl": -0.2886,
+      "timestamp": "2026-08-28T12:53:10.352447"
+    },
+    {
+      "symbol": "WCT/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0382,
+      "exit": 0.0382,
+      "result": "WIN",
+      "pnl": 0.127,
+      "timestamp": "2026-08-28T12:56:51.015542"
+    },
+    {
+      "symbol": "DOGE/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0877,
+      "exit": 0.0875,
+      "result": "LOSS",
+      "pnl": -0.1167,
+      "timestamp": "2026-08-28T13:03:11.218694"
+    },
+    {
+      "symbol": "PAXG/USDT:USDT",
+      "side": "BUY",
+      "entry": 4574.44,
+      "exit": 4573.99,
+      "result": "LOSS",
+      "pnl": -0.0053,
+      "timestamp": "2026-08-28T13:28:44.627357"
+    },
+    {
+      "symbol": "ETH/USDT:USDT",
+      "side": "BUY",
+      "entry": 2488.74,
+      "exit": 2495.43,
+      "result": "WIN",
+      "pnl": 0.1445,
+      "timestamp": "2026-08-28T14:00:56.420475"
+    },
+    {
+      "symbol": "AXS/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.9316,
+      "exit": 0.9272,
+      "result": "LOSS",
+      "pnl": -0.2542,
+      "timestamp": "2026-08-28T15:05:49.730404"
+    },
+    {
+      "symbol": "DOGE/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0881,
+      "exit": 0.0877,
+      "result": "LOSS",
+      "pnl": -0.2323,
+      "timestamp": "2026-08-28T15:07:03.971427"
+    },
+    {
+      "symbol": "ETH/USDT:USDT",
+      "side": "SELL",
+      "entry": 2495.3,
+      "exit": 2495.71,
+      "result": "LOSS",
+      "pnl": -0.0088,
+      "timestamp": "2026-08-28T15:38:01.159336"
+    },
+    {
+      "symbol": "INIT/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0544,
+      "exit": 0.0542,
+      "result": "LOSS",
+      "pnl": -0.2165,
+      "timestamp": "2026-08-28T16:50:44.444260"
+    },
+    {
+      "symbol": "SOL/USDT:USDT",
+      "side": "SELL",
+      "entry": 106.07,
+      "exit": 106.47,
+      "result": "LOSS",
+      "pnl": -0.202,
+      "timestamp": "2026-08-28T17:17:17.437456"
+    },
+    {
+      "symbol": "BNB/USDT:USDT",
+      "side": "SELL",
+      "entry": 706.61,
+      "exit": 706.6,
+      "result": "WIN",
+      "pnl": 0.0008,
+      "timestamp": "2026-08-28T17:19:46.855782"
+    },
+    {
+      "symbol": "DOGE/USDT:USDT",
+      "side": "SELL",
+      "entry": 0.087,
+      "exit": 0.087,
+      "result": "WIN",
+      "pnl": 0.0184,
+      "timestamp": "2026-08-28T17:27:14.809464"
+    },
+    {
+      "symbol": "SLP/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0006,
+      "exit": 0.0006,
+      "result": "WIN",
+      "pnl": 0.2642,
+      "timestamp": "2026-08-28T19:21:45.130753"
+    },
+    {
+      "symbol": "SUI/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.7606,
+      "exit": 0.7637,
+      "result": "WIN",
+      "pnl": 0.2175,
+      "timestamp": "2026-08-28T19:25:19.899997"
+    },
+    {
+      "symbol": "LINK/USDT:USDT",
+      "side": "BUY",
+      "entry": 11.778,
+      "exit": 11.733,
+      "result": "LOSS",
+      "pnl": -0.2039,
+      "timestamp": "2026-08-28T19:39:46.310112"
+    },
+    {
+      "symbol": "PUMP/USDT:USDT",
+      "side": "SELL",
+      "entry": 0.0048,
+      "exit": 0.0048,
+      "result": "LOSS",
+      "pnl": -0.259,
+      "timestamp": "2026-08-28T19:48:10.106846"
+    },
+    {
+      "symbol": "PAXG/USDT:USDT",
+      "side": "SELL",
+      "entry": 4583.42,
+      "exit": 4584.42,
+      "result": "LOSS",
+      "pnl": -0.0117,
+      "timestamp": "2026-08-28T20:10:58.535283"
+    },
+    {
+      "symbol": "PUMP/USDT:USDT",
+      "side": "SELL",
+      "entry": 0.0047,
+      "exit": 0.0047,
+      "result": "LOSS",
+      "pnl": -0.2951,
+      "timestamp": "2026-08-28T21:05:14.241321"
+    },
+    {
+      "symbol": "SUI/USDT:USDT",
+      "side": "SELL",
+      "entry": 0.756,
+      "exit": 0.7575,
+      "result": "LOSS",
+      "pnl": -0.1059,
+      "timestamp": "2026-08-28T21:12:55.169960"
+    },
+    {
+      "symbol": "AXS/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.9205,
+      "exit": 0.9167,
+      "result": "LOSS",
+      "pnl": -0.2197,
+      "timestamp": "2026-08-28T21:33:27.906912"
+    },
+    {
+      "symbol": "PAXG/USDT:USDT",
+      "side": "BUY",
+      "entry": 4621.49,
+      "exit": 4591.87,
+      "result": "LOSS",
+      "pnl": -0.3401,
+      "timestamp": "2026-08-28T22:01:35.728416"
+    },
+    {
+      "symbol": "INIT/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0548,
+      "exit": 0.0546,
+      "result": "LOSS",
+      "pnl": -0.271,
+      "timestamp": "2026-08-28T22:01:38.736308"
+    },
+    {
+      "symbol": "DOGE/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0874,
+      "exit": 0.0868,
+      "result": "LOSS",
+      "pnl": -0.4006,
+      "timestamp": "2026-08-28T22:01:38.790154"
+    },
+    {
+      "symbol": "SLP/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0006,
+      "exit": 0.0006,
+      "result": "LOSS",
+      "pnl": -0.2651,
+      "timestamp": "2026-08-28T22:42:37.195390"
+    },
+    {
+      "symbol": "SUI/USDT:USDT",
+      "side": "SELL",
+      "entry": 0.7498,
+      "exit": 0.7418,
+      "result": "WIN",
+      "pnl": 0.5594,
+      "timestamp": "2026-08-29T00:02:49.852132"
+    },
+    {
+      "symbol": "AXS/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.8944,
+      "exit": 0.9018,
+      "result": "WIN",
+      "pnl": 0.4361,
+      "timestamp": "2026-08-29T00:07:16.031930"
+    },
+    {
+      "symbol": "SUI/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.7404,
+      "exit": 0.747,
+      "result": "WIN",
+      "pnl": 0.4718,
+      "timestamp": "2026-08-29T00:27:55.952301"
+    },
+    {
+      "symbol": "GPS/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0096,
+      "exit": 0.0095,
+      "result": "LOSS",
+      "pnl": -0.2278,
+      "timestamp": "2026-08-29T01:26:11.488870"
+    },
+    {
+      "symbol": "SENT/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0127,
+      "exit": 0.0128,
+      "result": "WIN",
+      "pnl": 0.4588,
+      "timestamp": "2026-08-29T02:03:05.756931"
+    },
+    {
+      "symbol": "SUI/USDT:USDT",
+      "side": "SELL",
+      "entry": 0.75,
+      "exit": 0.7438,
+      "result": "WIN",
+      "pnl": 0.4385,
+      "timestamp": "2026-08-29T02:08:33.003222"
+    },
+    {
+      "symbol": "PAXG/USDT:USDT",
+      "side": "SELL",
+      "entry": 4446.94,
+      "exit": 4455.45,
+      "result": "LOSS",
+      "pnl": -0.1024,
+      "timestamp": "2026-08-29T03:13:21.263784"
+    },
+    {
+      "symbol": "SUI/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.7319,
+      "exit": 0.7368,
+      "result": "WIN",
+      "pnl": 0.3582,
+      "timestamp": "2026-08-29T03:13:21.478141"
+    },
+    {
+      "symbol": "ENSO/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.8547,
+      "exit": 0.862,
+      "result": "WIN",
+      "pnl": 0.458,
+      "timestamp": "2026-08-29T03:47:21.987315"
+    },
+    {
+      "symbol": "LPT/USDT:USDT",
+      "side": "BUY",
+      "entry": 1.345,
+      "exit": 1.346,
+      "result": "WIN",
+      "pnl": 0.0399,
+      "timestamp": "2026-08-29T03:49:35.322671"
+    },
+    {
+      "symbol": "SLP/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0006,
+      "exit": 0.0006,
+      "result": "LOSS",
+      "pnl": -0.1049,
+      "timestamp": "2026-08-29T03:51:41.193411"
+    },
+    {
+      "symbol": "SOL/USDT:USDT",
+      "side": "SELL",
+      "entry": 103.06,
+      "exit": 103.53,
+      "result": "LOSS",
+      "pnl": -0.2455,
+      "timestamp": "2026-08-29T04:11:16.022861"
+    },
+    {
+      "symbol": "BTC/USDT:USDT",
+      "side": "SELL",
+      "entry": 77371.9,
+      "exit": 77461.0,
+      "result": "LOSS",
+      "pnl": -0.062,
+      "timestamp": "2026-08-29T04:19:25.277006"
+    },
+    {
+      "symbol": "PAXG/USDT:USDT",
+      "side": "BUY",
+      "entry": 4455.64,
+      "exit": 4455.0,
+      "result": "LOSS",
+      "pnl": -0.0077,
+      "timestamp": "2026-08-29T04:21:10.437016"
+    },
+    {
+      "symbol": "ENSO/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.8625,
+      "exit": 0.8578,
+      "result": "LOSS",
+      "pnl": -0.2924,
+      "timestamp": "2026-08-29T05:01:30.809847"
+    },
+    {
+      "symbol": "SOL/USDT:USDT",
+      "side": "BUY",
+      "entry": 104.13,
+      "exit": 103.7,
+      "result": "LOSS",
+      "pnl": -0.2216,
+      "timestamp": "2026-08-29T05:01:36.879725"
+    },
+    {
+      "symbol": "SLP/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0006,
+      "exit": 0.0006,
+      "result": "WIN",
+      "pnl": 0.0613,
+      "timestamp": "2026-08-29T05:05:01.078205"
+    },
+    {
+      "symbol": "AXS/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.8961,
+      "exit": 0.8998,
+      "result": "WIN",
+      "pnl": 0.2206,
+      "timestamp": "2026-08-29T05:36:02.071593"
+    },
+    {
+      "symbol": "MORPHO/USDT:USDT",
+      "side": "BUY",
+      "entry": 2.4213,
+      "exit": 2.4108,
+      "result": "LOSS",
+      "pnl": -0.2317,
+      "timestamp": "2026-08-29T05:37:44.176086"
+    },
+    {
+      "symbol": "PUMP/USDT:USDT",
+      "side": "SELL",
+      "entry": 0.0044,
+      "exit": 0.0045,
+      "result": "LOSS",
+      "pnl": -0.241,
+      "timestamp": "2026-08-29T05:48:12.789896"
+    },
+    {
+      "symbol": "BNB/USDT:USDT",
+      "side": "SELL",
+      "entry": 687.42,
+      "exit": 688.64,
+      "result": "LOSS",
+      "pnl": -0.0946,
+      "timestamp": "2026-08-29T06:22:39.255818"
+    },
+    {
+      "symbol": "PAXG/USDT:USDT",
+      "side": "BUY",
+      "entry": 4461.09,
+      "exit": 4461.74,
+      "result": "WIN",
+      "pnl": 0.0078,
+      "timestamp": "2026-08-29T06:39:25.180313"
+    },
+    {
+      "symbol": "ETH/USDT:USDT",
+      "side": "BUY",
+      "entry": 2434.31,
+      "exit": 2436.47,
+      "result": "WIN",
+      "pnl": 0.0473,
+      "timestamp": "2026-08-29T07:49:53.178021"
+    },
+    {
+      "symbol": "BTC/USDT:USDT",
+      "side": "BUY",
+      "entry": 77517.5,
+      "exit": 77611.0,
+      "result": "WIN",
+      "pnl": 0.0642,
+      "timestamp": "2026-08-29T07:49:53.180620"
+    },
+    {
+      "symbol": "SLP/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0006,
+      "exit": 0.0006,
+      "result": "LOSS",
+      "pnl": -0.0086,
+      "timestamp": "2026-08-29T08:30:22.474825"
+    },
+    {
+      "symbol": "AVAX/USDT:USDT",
+      "side": "BUY",
+      "entry": 7.3,
+      "exit": 7.321,
+      "result": "WIN",
+      "pnl": 0.1534,
+      "timestamp": "2026-08-29T08:30:25.470149"
+    },
+    {
+      "symbol": "XRP/USDT:USDT",
+      "side": "BUY",
+      "entry": 1.3858,
+      "exit": 1.3859,
+      "result": "WIN",
+      "pnl": 0.0038,
+      "timestamp": "2026-08-29T08:31:22.616657"
+    },
+    {
+      "symbol": "AVAX/USDT:USDT",
+      "side": "SELL",
+      "entry": 7.232,
+      "exit": 7.248,
+      "result": "LOSS",
+      "pnl": -0.1181,
+      "timestamp": "2026-08-29T17:28:28.401917"
+    },
+    {
+      "symbol": "PAXG/USDT:USDT",
+      "side": "BUY",
+      "entry": 4456.71,
+      "exit": 4459.48,
+      "result": "WIN",
+      "pnl": 0.0332,
+      "timestamp": "2026-08-29T23:39:32.014522"
+    },
+    {
+      "symbol": "MEME/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0005,
+      "exit": 0.0005,
+      "result": "WIN",
+      "pnl": 0.3621,
+      "timestamp": "2026-08-29T23:39:32.024403"
+    },
+    {
+      "symbol": "BTC/USDT:USDT",
+      "side": "BUY",
+      "entry": 77689.7,
+      "exit": 77839.1,
+      "result": "WIN",
+      "pnl": 0.1026,
+      "timestamp": "2026-08-29T23:39:32.148327"
+    },
+    {
+      "symbol": "NOM/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0016,
+      "exit": 0.0016,
+      "result": "LOSS",
+      "pnl": -0.1681,
+      "timestamp": "2026-08-30T04:52:11.408392"
+    },
+    {
+      "symbol": "WCT/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0387,
+      "exit": 0.039,
+      "result": "WIN",
+      "pnl": 0.4284,
+      "timestamp": "2026-08-31T00:34:51.415003"
+    },
+    {
+      "symbol": "SOL/USDT:USDT",
+      "side": "SELL",
+      "entry": 104.22,
+      "exit": 101.57,
+      "result": "WIN",
+      "pnl": 1.3659,
+      "timestamp": "2026-08-31T07:54:39.457305"
+    },
+    {
+      "symbol": "LINK/USDT:USDT",
+      "side": "BUY",
+      "entry": 11.156,
+      "exit": 11.295,
+      "result": "WIN",
+      "pnl": 0.6778,
+      "timestamp": "2026-08-31T13:36:39.194699"
+    },
+    {
+      "symbol": "MORPHO/USDT:USDT",
+      "side": "BUY",
+      "entry": 2.5983,
+      "exit": 2.5963,
+      "result": "LOSS",
+      "pnl": -0.0421,
+      "timestamp": "2026-08-31T20:54:34.653770"
+    },
+    {
+      "symbol": "PAXG/USDT:USDT",
+      "side": "BUY",
+      "entry": 4324.97,
+      "exit": 4318.31,
+      "result": "LOSS",
+      "pnl": -0.0843,
+      "timestamp": "2026-09-02T09:36:31.084557"
+    },
+    {
+      "symbol": "LINK/USDT:USDT",
+      "side": "BUY",
+      "entry": 11.142,
+      "exit": 11.208,
+      "result": "WIN",
+      "pnl": 0.3239,
+      "timestamp": "2026-09-03T10:58:50.298198"
+    },
+    {
+      "symbol": "SOL/USDT:USDT",
+      "side": "BUY",
+      "entry": 100.72,
+      "exit": 100.87,
+      "result": "WIN",
+      "pnl": 0.0814,
+      "timestamp": "2026-09-03T11:05:04.876489"
+    },
+    {
+      "symbol": "BTC/USDT:USDT",
+      "side": "BUY",
+      "entry": 77841.6,
+      "exit": 77672.2,
+      "result": "LOSS",
+      "pnl": -0.119,
+      "timestamp": "2026-09-03T11:05:08.285886"
+    },
+    {
+      "symbol": "MEME/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0005,
+      "exit": 0.0005,
+      "result": "WIN",
+      "pnl": 0.1169,
+      "timestamp": "2026-09-03T12:23:03.586228"
+    },
+    {
+      "symbol": "GPS/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0107,
+      "exit": 0.0106,
+      "result": "LOSS",
+      "pnl": -0.252,
+      "timestamp": "2026-09-03T12:57:47.054156"
+    },
+    {
+      "symbol": "MEME/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0005,
+      "exit": 0.0005,
+      "result": "WIN",
+      "pnl": 0.2544,
+      "timestamp": "2026-09-03T13:07:06.981214"
+    },
+    {
+      "symbol": "XRP/USDT:USDT",
+      "side": "SELL",
+      "entry": 1.3589,
+      "exit": 1.3638,
+      "result": "LOSS",
+      "pnl": -0.1979,
+      "timestamp": "2026-09-03T14:08:04.613791"
+    },
+    {
+      "symbol": "LINK/USDT:USDT",
+      "side": "BUY",
+      "entry": 11.211,
+      "exit": 11.196,
+      "result": "LOSS",
+      "pnl": -0.0734,
+      "timestamp": "2026-09-03T14:08:04.659734"
+    },
+    {
+      "symbol": "KAIA/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0294,
+      "exit": 0.0294,
+      "result": "WIN",
+      "pnl": 0.0373,
+      "timestamp": "2026-09-03T20:45:56.868693"
+    },
+    {
+      "symbol": "WCT/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0365,
+      "exit": 0.0367,
+      "result": "WIN",
+      "pnl": 0.225,
+      "timestamp": "2026-09-03T20:54:03.354813"
+    },
+    {
+      "symbol": "ETH/USDT:USDT",
+      "side": "BUY",
+      "entry": 2409.8,
+      "exit": 2419.4,
+      "result": "WIN",
+      "pnl": 0.2181,
+      "timestamp": "2026-09-03T21:00:35.270053"
+    },
+    {
+      "symbol": "MEME/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0005,
+      "exit": 0.0005,
+      "result": "WIN",
+      "pnl": 0.0101,
+      "timestamp": "2026-09-04T02:18:17.618090"
+    },
+    {
+      "symbol": "PAXG/USDT:USDT",
+      "side": "BUY",
+      "entry": 4481.56,
+      "exit": 4477.93,
+      "result": "LOSS",
+      "pnl": -0.0445,
+      "timestamp": "2026-09-04T12:05:27.600408"
+    },
+    {
+      "symbol": "GPS/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0103,
+      "exit": 0.0104,
+      "result": "WIN",
+      "pnl": 0.1063,
+      "timestamp": "2026-09-04T22:15:32.599902"
+    },
+    {
+      "symbol": "PUMP/USDT:USDT",
+      "side": "SELL",
+      "entry": 0.0043,
+      "exit": 0.0042,
+      "result": "WIN",
+      "pnl": 0.9966,
+      "timestamp": "2026-09-08T10:04:01.981093"
+    },
+    {
+      "symbol": "DOGE/USDT:USDT",
+      "side": "SELL",
+      "entry": 0.0893,
+      "exit": 0.0899,
+      "result": "LOSS",
+      "pnl": -0.3856,
+      "timestamp": "2026-09-08T12:39:05.390273"
+    },
+    {
+      "symbol": "KAIA/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.031,
+      "exit": 0.0312,
+      "result": "WIN",
+      "pnl": 0.3743,
+      "timestamp": "2026-09-08T13:36:50.548711"
+    },
+    {
+      "symbol": "MORPHO/USDT:USDT",
+      "side": "BUY",
+      "entry": 2.4164,
+      "exit": 2.4087,
+      "result": "LOSS",
+      "pnl": -0.1763,
+      "timestamp": "2026-09-08T14:08:02.939553"
+    },
+    {
+      "symbol": "SUI/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.8108,
+      "exit": 0.7966,
+      "result": "LOSS",
+      "pnl": -0.9707,
+      "timestamp": "2026-09-08T16:42:45.161983"
+    },
+    {
+      "symbol": "AXS/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.9609,
+      "exit": 0.9582,
+      "result": "LOSS",
+      "pnl": -0.1544,
+      "timestamp": "2026-09-09T03:44:42.783057"
+    },
+    {
+      "symbol": "SENT/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0134,
+      "exit": 0.0136,
+      "result": "WIN",
+      "pnl": 1.1096,
+      "timestamp": "2026-09-11T15:36:30.595924"
+    },
+    {
+      "symbol": "PUMP/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0046,
+      "exit": 0.0046,
+      "result": "LOSS",
+      "reason": "LOSS",
+      "pnl": -0.2543,
+      "timestamp": "2026-10-23T21:30:32.598470"
+    },
+    {
+      "symbol": "KAIA/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.0382,
+      "exit": 0.0383,
+      "result": "WIN",
+      "reason": "WIN",
+      "pnl": 0.1161,
+      "timestamp": "2026-10-23T21:44:13.585991"
+    },
+    {
+      "symbol": "XRP/USDT:USDT",
+      "side": "BUY",
+      "entry": 1.3094,
+      "exit": 1.307,
+      "result": "LOSS",
+      "reason": "LOSS",
+      "pnl": -0.0405,
+      "timestamp": "2026-10-23T22:10:22.173465"
+    },
+    {
+      "symbol": "SUI/USDT:USDT",
+      "side": "SELL",
+      "entry": 0.9845,
+      "exit": 0.9818,
+      "result": "WIN",
+      "reason": "TRAILING_STOP",
+      "pnl": 0.0607,
+      "timestamp": "2026-10-23T22:10:25.166173"
+    },
+    {
+      "symbol": "PUMP/USDT:USDT",
+      "side": "SELL",
+      "entry": 0.0045,
+      "exit": 0.0044,
+      "result": "WIN",
+      "reason": "WIN",
+      "pnl": 0.5953,
+      "timestamp": "2026-10-23T22:14:24.293387"
+    },
+    {
+      "symbol": "PUMP/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.002639,
+      "exit": 0.002663,
+      "result": "WIN",
+      "reason": "TAKE_PROFIT",
+      "raw_pnl": 0.5062,
+      "fee": 0.0445,
+      "pnl": 0.4616,
+      "timestamp": "2026-11-26T11:44:43.082337"
+    },
+    {
+      "symbol": "INIT/USDT:USDT",
+      "side": "SELL",
+      "entry": 0.10002,
+      "exit": 0.10004,
+      "result": "LOSS",
+      "reason": "TRAILING_STOP",
+      "raw_pnl": -0.0111,
+      "fee": 0.0445,
+      "pnl": -0.0557,
+      "timestamp": "2026-11-26T11:45:49.033105"
+    },
+    {
+      "symbol": "KAIA/USDT:USDT",
+      "side": "SELL",
+      "entry": 0.02866,
+      "exit": 0.02852,
+      "result": "WIN",
+      "reason": "TIMEOUT_30M",
+      "raw_pnl": 0.2729,
+      "fee": 0.0447,
+      "pnl": 0.2282,
+      "timestamp": "2026-11-26T17:48:50.251038"
+    },
+    {
+      "symbol": "SUI/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.6721,
+      "exit": 0.6618,
+      "result": "LOSS",
+      "reason": "STOP_LOSS",
+      "raw_pnl": -0.3424,
+      "fee": 0.0179,
+      "pnl": -0.3603,
+      "timestamp": "2026-11-26T17:48:51.274186"
+    },
+    {
+      "symbol": "ETH/USDT:USDT",
+      "side": "BUY",
+      "entry": 1694.58,
+      "exit": 1697.86,
+      "result": "WIN",
+      "reason": "TIMEOUT_30M",
+      "raw_pnl": 0.0432,
+      "fee": 0.0179,
+      "pnl": 0.0254,
+      "timestamp": "2026-11-26T17:48:51.535769"
+    },
+    {
+      "symbol": "AVAX/USDT:USDT",
+      "side": "SELL",
+      "entry": 6.588,
+      "exit": 6.536,
+      "result": "WIN",
+      "reason": "TIMEOUT_30M",
+      "raw_pnl": 0.1762,
+      "fee": 0.0179,
+      "pnl": 0.1583,
+      "timestamp": "2026-11-26T18:22:45.774238"
+    },
+    {
+      "symbol": "MEME/USDT:USDT",
+      "side": "SELL",
+      "entry": 0.000291,
+      "exit": 0.00029,
+      "result": "WIN",
+      "reason": "TIMEOUT_30M",
+      "raw_pnl": 0.1151,
+      "fee": 0.0446,
+      "pnl": 0.0704,
+      "timestamp": "2026-11-26T18:34:01.801513"
+    },
+    {
+      "symbol": "AXS/USDT:USDT",
+      "side": "SELL",
+      "entry": 0.6378,
+      "exit": 0.6372,
+      "result": "WIN",
+      "reason": "TIMEOUT_30M",
+      "raw_pnl": 0.021,
+      "fee": 0.0179,
+      "pnl": 0.0031,
+      "timestamp": "2026-11-26T18:34:02.133488"
+    },
+    {
+      "symbol": "WCT/USDT:USDT",
+      "side": "SELL",
+      "entry": 0.02778,
+      "exit": 0.02791,
+      "result": "LOSS",
+      "reason": "STOP_LOSS",
+      "raw_pnl": -0.2615,
+      "fee": 0.0447,
+      "pnl": -0.3062,
+      "timestamp": "2026-11-26T19:00:22.032582"
+    },
+    {
+      "symbol": "BTC/USDT:USDT",
+      "side": "SELL",
+      "entry": 60456.2,
+      "exit": 60738.0,
+      "result": "LOSS",
+      "reason": "STOP_LOSS",
+      "raw_pnl": -0.1043,
+      "fee": 0.0179,
+      "pnl": -0.1222,
+      "timestamp": "2026-11-26T19:00:52.470224"
+    },
+    {
+      "symbol": "ETH/USDT:USDT",
+      "side": "BUY",
+      "entry": 1686.25,
+      "exit": 1692.77,
+      "result": "WIN",
+      "reason": "TRAILING_STOP",
+      "raw_pnl": 0.0865,
+      "fee": 0.0179,
+      "pnl": 0.0686,
+      "timestamp": "2026-11-26T19:04:39.878446"
+    },
+    {
+      "symbol": "ENSO/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.4055,
+      "exit": 0.4092,
+      "result": "WIN",
+      "reason": "TAKE_PROFIT",
+      "raw_pnl": 0.5086,
+      "fee": 0.0446,
+      "pnl": 0.464,
+      "timestamp": "2026-11-26T19:11:25.811761"
+    },
+    {
+      "symbol": "PUMP/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.002589,
+      "exit": 0.002598,
+      "result": "WIN",
+      "reason": "TRAILING_STOP",
+      "raw_pnl": 0.1937,
+      "fee": 0.0446,
+      "pnl": 0.1491,
+      "timestamp": "2026-11-26T19:15:43.843374"
+    }
+  ]
+}

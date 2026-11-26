@@ -1,0 +1,155 @@
+import asyncio
+import time
+import os
+import psutil
+import traceback
+from datetime import datetime
+from dotenv import load_dotenv
+import pandas as pd
+
+from trading_bot_v18 import OrderFlowScalperV18, TOP_PERFORMING_COINS
+
+print("🚀 SOVEREIGN V18: GOLDEN ERA + ORDER FLOW HYBRID ENGINE")
+print(f"📅 Started: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
+print(f"🎯 Scanning {len(TOP_PERFORMING_COINS)} backtest-proven coins across Alpha & Major tiers")
+
+
+def fetch_ohlcv_sync(bot, symbol):
+    """Blocking OHLCV fetch (50 bars for SMA40 + 30m Range Box + ATR14) — run via asyncio.to_thread."""
+    ohlcv = bot.market_exch.fetch_ohlcv(symbol, '1m', limit=50)
+    df = pd.DataFrame(ohlcv, columns=['Timestamp', 'Open', 'High', 'Low', 'Close', 'Volume'])
+    df['Timestamp'] = pd.to_datetime(df['Timestamp'], unit='ms')
+    return df
+
+
+async def scan_symbol(bot, symbol, latest_prices, sem):
+    """Async wrapper: fetch data, manage open position, and analyze one symbol."""
+    async with sem:
+        try:
+            df = await asyncio.wait_for(asyncio.to_thread(fetch_ohlcv_sync, bot, symbol), timeout=8.0)
+            if df.empty:
+                return None
+
+            current_price = float(df['Close'].iloc[-1])
+            latest_prices[symbol] = current_price
+
+            # High-speed Breakeven Lock, Trailing Stop, and TP/SL position management
+            bot.manage_sim_positions(symbol, current_price)
+
+            # Skip heavy orderbook/trades API calls if max open positions are already full
+            max_pos = bot.config.get("max_open_positions", 3)
+            if len(bot.active_sim_positions) >= max_pos or symbol in bot.active_sim_positions:
+                return {"symbol": symbol, "signal": "WAIT", "vol_mult": 0.0, "pos_in_box": 50.0}
+
+            # Analyze for new Golden Era + Order Flow signal
+            res = await asyncio.wait_for(asyncio.to_thread(bot.analyze_orderflow, df, symbol), timeout=8.0)
+            return res
+        except Exception:
+            return None
+
+
+async def main():
+    load_dotenv()
+    bot = OrderFlowScalperV18()
+
+    try:
+        equity = bot.capital
+        print(f"💰 V18 WALLET: ${equity:.2f} | Initial: ${bot.initial_capital:.2f}")
+        # Pre-load markets once on main thread so 19 async worker threads don't race load_markets()
+        await asyncio.to_thread(bot.market_exch.load_markets)
+        print(f"✅ [V18] Loaded {len(bot.market_exch.markets)} Binance Futures markets.")
+    except Exception as e:
+        print(f"⚠️ [V18] Market preload note: {e}")
+
+    bot.print_stats()
+
+    cycle          = 0
+    failure_streak = 0
+    stats_interval = 100
+    latest_prices  = {}
+
+    while True:
+        cycle += 1
+        try:
+            start_time = time.time()
+
+            # Hot-reload v18_config.json every 10 loops so Guardian & UI changes apply immediately without restart
+            if cycle % 10 == 0:
+                bot.load_config()
+                bot.dynamic_params["vol_spike"] = bot.config.get("vol_spike_multiplier", bot.dynamic_params["vol_spike"])
+                bot.dynamic_params["major_vol_spike"] = bot.config.get("major_vol_spike_multiplier", bot.dynamic_params["major_vol_spike"])
+                bot.dynamic_params["cvd_req"] = bot.config.get("extreme_cvd_threshold", bot.dynamic_params["cvd_req"])
+                bot.dynamic_params["obi_req"] = bot.config.get("obi_threshold", bot.dynamic_params["obi_req"])
+
+            # Process any manual UI / Telegram commands (Open Trade, Atomic Update TP/SL, Terminate Position)
+            bot.process_dashboard_commands(latest_prices)
+
+            if cycle % 10 == 0:
+                mem = psutil.virtual_memory().percent
+                cb_tag = " | 🚨 CIRCUIT BREAKER" if bot.circuit_breaker_tripped else ""
+                print(f"⚡ [V18 LOOP {cycle}] Mem: {mem:.0f}% | "
+                      f"Positions: {len(bot.active_sim_positions)}/{bot.config.get('max_open_positions', 3)} | "
+                      f"Wallet: ${bot.capital:.2f}{cb_tag}")
+
+            if cycle % stats_interval == 0:
+                bot.print_stats()
+
+            # Scan all coins concurrently with semaphore & timeout guard so loop never hangs
+            sem = asyncio.Semaphore(6)
+            tasks = [scan_symbol(bot, sym, latest_prices, sem) for sym in TOP_PERFORMING_COINS]
+            results = await asyncio.gather(*tasks, return_exceptions=True)
+
+            # Persist live prices for zero-latency dashboard access
+            try:
+                with open("v18_live_prices.json", "w") as pf:
+                    import json as _json
+                    _json.dump(latest_prices, pf)
+            except Exception:
+                pass
+
+            valid_res = [r for r in results if r and not isinstance(r, Exception)]
+            if cycle % 10 == 0 and valid_res:
+                top_vol = sorted(valid_res, key=lambda x: x.get("vol_mult", 0), reverse=True)[:3]
+                radar_str = " | ".join([f"{r['symbol'].split('/')[0]}: {r.get('vol_mult',0):.1f}x (Box:{r.get('pos_in_box',50):.0f}%)" for r in top_vol])
+                print(f"   📡 [RADAR TOP 3] {radar_str}")
+
+            for res in results:
+                if not res or isinstance(res, Exception):
+                    continue
+                if res.get('signal') in ['BUY', 'SELL']:
+                    if len(bot.active_sim_positions) >= bot.config.get("max_open_positions", 3):
+                        break
+                    sym = res.get('symbol')
+                    if sym in bot.active_sim_positions:
+                        continue
+                    print(f"\n🚨 [V18 GOLDEN STRIKE] {res['signal']} Signal on {sym}")
+                    for r in res.get('reasons', []):
+                        print(f"  → {r}")
+                    await asyncio.to_thread(bot.execute_scalp, res)
+                    await asyncio.sleep(0.5)
+
+            elapsed    = time.time() - start_time
+            sleep_time = max(0.5, 3.0 - elapsed)
+            await asyncio.sleep(sleep_time)
+
+            failure_streak = 0
+
+        except asyncio.CancelledError:
+            print("🛑 V18 Cancelled.")
+            break
+        except Exception as main_err:
+            print(f"💥 [V18 MAIN CRASH] {main_err}")
+            traceback.print_exc()
+            failure_streak += 1
+            if failure_streak > 5:
+                print("🛑 FATAL: 5 consecutive crashes. Emergency shutdown.")
+                bot.print_stats()
+                break
+            await asyncio.sleep(10)
+
+
+if __name__ == "__main__":
+    try:
+        asyncio.run(main())
+    except KeyboardInterrupt:
+        print("\n🛑 V18 User Terminated.")

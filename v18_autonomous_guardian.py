@@ -1,0 +1,418 @@
+import os
+import json
+import time
+import httpx
+import asyncio
+import subprocess
+from datetime import datetime
+from dotenv import load_dotenv
+
+WORKSPACE       = "/Users/mamunjan/.gemini/antigravity/scratch/new_workspace"
+PNL_FILE        = os.path.join(WORKSPACE, "v18_pnl_log.json")
+POSITIONS_FILE  = os.path.join(WORKSPACE, "v18_active_positions.json")
+COMMANDS_FILE   = os.path.join(WORKSPACE, "v18_commands.json")
+CONFIG_FILE     = os.path.join(WORKSPACE, "v18_config.json")
+LOG_FILE        = os.path.join(WORKSPACE, "v18_fresh.log")
+GUARDIAN_LOG    = os.path.join(WORKSPACE, "v18_guardian.log")
+
+load_dotenv(os.path.join(WORKSPACE, ".env"))
+
+TELEGRAM_TOKEN   = os.getenv("TELEGRAM_BOT_TOKEN")
+TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID")
+GEMINI_API_KEY   = os.getenv("GEMINI_API_KEY")
+
+
+def log_guardian(msg: str):
+    import sys
+    ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    line = f"[{ts}] 🛡️ [V18 GUARDIAN] {msg}"
+    print(line, flush=True)
+    if sys.stdout.isatty():
+        try:
+            with open(GUARDIAN_LOG, "a") as f:
+                f.write(line + "\n")
+        except Exception:
+            pass
+
+
+def load_json_safe(path, default):
+    if os.path.exists(path):
+        try:
+            with open(path, "r") as f:
+                return json.load(f)
+        except Exception:
+            pass
+    return default
+
+
+def push_bot_command(cmd_dict):
+    cmds = load_json_safe(COMMANDS_FILE, [])
+    if not isinstance(cmds, list):
+        cmds = []
+    cmds.append(cmd_dict)
+    with open(COMMANDS_FILE, "w") as f:
+        json.dump(cmds, f, indent=2)
+
+
+class SovereignAutonomousGuardianV18:
+    """
+    24/7 Local Autonomous Daemon (Zero Antigravity Quota Required!):
+    1. Polls Telegram for remote user commands (/status, /positions, /close, /buy, /sell, /risk, /tune, /help)
+       and sends instant trade open/close alerts + 30-min reports directly to the user's phone.
+    2. Runs a 30-minute Autonomous Self-Healing & Parameter Optimizer (using statistical math + GEMINI_API_KEY).
+    3. Monitors run_v18_async.py and dashboard_v18.py every 60s and auto-restarts them if they crash or stall.
+    """
+    def __init__(self):
+        self.tg_active = bool(TELEGRAM_TOKEN and TELEGRAM_CHAT_ID)
+        self.last_update_id = 0
+        self.last_known_trade_count = len(load_json_safe(PNL_FILE, {}).get("trades", []))
+        self.known_open_symbols = set(load_json_safe(POSITIONS_FILE, {}).keys())
+        self.last_30m_audit_ts = time.time()
+
+    async def send_telegram(self, text: str):
+        if not self.tg_active:
+            return False
+        url = f"https://api.telegram.org/bot{TELEGRAM_TOKEN}/sendMessage"
+        payload = {"chat_id": TELEGRAM_CHAT_ID, "text": text, "parse_mode": "Markdown"}
+        try:
+            async with httpx.AsyncClient(verify=False, timeout=10.0) as client:
+                r = await client.post(url, json=payload)
+                return r.status_code == 200
+        except Exception as e:
+            log_guardian(f"Telegram send error: {e}")
+            return False
+
+    def is_engine_running(self) -> bool:
+        if not os.path.exists(LOG_FILE):
+            return False
+        return (time.time() - os.path.getmtime(LOG_FILE)) <= 120
+
+    def is_dashboard_running(self) -> bool:
+        import socket
+        try:
+            with socket.create_connection(("127.0.0.1", 8506), timeout=2.0):
+                return True
+        except Exception:
+            return False
+
+    def is_engine_stalled(self) -> bool:
+        if not os.path.exists(LOG_FILE):
+            return False
+        return (time.time() - os.path.getmtime(LOG_FILE)) > 120
+
+    async def check_and_heal_processes(self):
+        engine_ok = self.is_engine_running() and not self.is_engine_stalled()
+        dash_ok   = self.is_dashboard_running()
+
+        if not engine_ok:
+            log_guardian("Engine offline or stalled! Auto-restarting run_v18_async.py...")
+            os.system("pkill -9 -f run_v18_async.py 2>/dev/null")
+            time.sleep(1)
+            os.system(f"cd {WORKSPACE} && PYTHONUNBUFFERED=1 nohup /usr/bin/caffeinate -dimsu {WORKSPACE}/venv/bin/python3 -u {WORKSPACE}/run_v18_async.py >> {LOG_FILE} 2>&1 &")
+            await self.send_telegram("🛡️ *V18 GUARDIAN AUTO-HEAL*\nEngine process was restarted automatically.")
+
+        if not dash_ok:
+            log_guardian("Dashboard offline! Auto-restarting dashboard_v18.py on port 8506...")
+            os.system("pkill -9 -f dashboard_v18.py 2>/dev/null")
+            time.sleep(1)
+            os.system(f"cd {WORKSPACE} && PYTHONUNBUFFERED=1 nohup {WORKSPACE}/venv/bin/streamlit run {WORKSPACE}/dashboard_v18.py --server.port 8506 --server.address 0.0.0.0 --server.headless true >> {WORKSPACE}/dashboard_v18.log 2>&1 &")
+
+        # Low-battery iPhone warning if unplugged and battery < 20%
+        try:
+            import psutil
+            batt = psutil.sensors_battery()
+            if batt and not batt.power_plugged and batt.percent <= 20:
+                if (time.time() - getattr(self, "last_batt_warn", 0)) > 900:
+                    self.last_batt_warn = time.time()
+                    await self.send_telegram(f"🪫 *MAC BATTERY LOW ({batt.percent:.0f}%)*\nYour MacBook is unplugged and running with the lid closed. Please connect the power cord so the bot doesn't shut down!")
+        except Exception:
+            pass
+
+    async def check_trade_events(self):
+        """Send instant Telegram notifications whenever a trade opens or closes."""
+        pos_map = load_json_safe(POSITIONS_FILE, {})
+        curr_open = set(pos_map.keys())
+
+        # Newly opened positions
+        for sym in (curr_open - self.known_open_symbols):
+            p = pos_map[sym]
+            msg = (
+                f"🟢 *V18 TRADE OPENED (SIM)*\n"
+                f"━━━━━━━━━━━━━━━\n"
+                f"• *Symbol:* `{sym}`\n"
+                f"• *Side:* *{p.get('side')}*\n"
+                f"• *Entry:* `${p.get('entry_price', 0):,.6g}`\n"
+                f"• *TP Limit:* `${p.get('tp', 0):,.6g}`\n"
+                f"• *SL Limit:* `${p.get('sl', 0):,.6g}`\n"
+                f"• *Notional:* `${p.get('notional', 0):.2f}`"
+            )
+            await self.send_telegram(msg)
+        self.known_open_symbols = curr_open
+
+        # Newly closed trades
+        pnl_data = load_json_safe(PNL_FILE, {})
+        trades   = pnl_data.get("trades", [])
+        if len(trades) > self.last_known_trade_count:
+            new_trades = trades[self.last_known_trade_count:]
+            for t in new_trades:
+                icon = "🏆" if t.get("result") == "WIN" else "🩸"
+                msg = (
+                    f"{icon} *V18 TRADE CLOSED: {t.get('result')}*\n"
+                    f"━━━━━━━━━━━━━━━\n"
+                    f"• *Symbol:* `{t.get('symbol')}` ({t.get('side')})\n"
+                    f"• *Reason:* `{t.get('reason', t.get('result'))}`\n"
+                    f"• *Entry → Exit:* `${t.get('entry'):,.6g}` → `${t.get('exit'):,.6g}`\n"
+                    f"• *Net PnL (After Fee):* `${t.get('pnl', 0):+.4f}`\n"
+                    f"• *Wallet:* `${pnl_data.get('capital', 100):.2f}` (WR: `{pnl_data.get('win_rate', 0):.1f}%`)"
+                )
+                await self.send_telegram(msg)
+            self.last_known_trade_count = len(trades)
+
+    def format_status_report(self) -> str:
+        pnl_data = load_json_safe(PNL_FILE, {})
+        pos_map  = load_json_safe(POSITIONS_FILE, {})
+        cfg      = load_json_safe(CONFIG_FILE, {})
+        cap      = float(pnl_data.get("capital", 100.0))
+        init_c   = float(pnl_data.get("initial_capital", 100.0))
+        wr       = float(pnl_data.get("win_rate", 0.0))
+        wins     = int(pnl_data.get("total_wins", 0))
+        losses   = int(pnl_data.get("total_losses", 0))
+        upnl     = sum(float(p.get("unrealized_pnl", 0.0)) for p in pos_map.values())
+        eng_str  = "🟢 ACTIVE" if self.is_engine_running() else "🔴 OFFLINE"
+        batt_str = "⚡ Plugged In"
+        try:
+            import psutil
+            b = psutil.sensors_battery()
+            if b:
+                batt_str = f"{'⚡ AC' if b.power_plugged else '🔋 Battery'} ({b.percent:.0f}%)"
+        except Exception:
+            pass
+
+        pos_lines = []
+        for s, p in pos_map.items():
+            pos_lines.append(f"  - `{s.split('/')[0]}` ({p.get('side')}): Entry `{p.get('entry_price'):,.5g}` | uPnL `${p.get('unrealized_pnl',0):+.3f}`")
+        pos_block = "\n".join(pos_lines) if pos_lines else "  None (Scanning 19 Golden Era coins)"
+
+        return (
+            f"🦅 *x.ANTIGRAVITY V18 STATUS*\n"
+            f"━━━━━━━━━━━━━━━\n"
+            f"• *Engine:* {eng_str} (`SIM MODE`) | *Mac:* {batt_str}\n"
+            f"• *Wallet:* `${cap:.2f}` (`{((cap-init_c)/init_c*100):+.2f}%`)\n"
+            f"• *Unrealized PnL:* `${upnl:+.3f}`\n"
+            f"• *Win Rate:* `{wr:.1f}%` (`{wins}W / {losses}L`)\n"
+            f"• *Vol Spike Req:* `{cfg.get('vol_spike_multiplier', 2.6)}x` | *Risk:* `{cfg.get('risk_per_trade_pct', 10)}%` ({cfg.get('leverage', 5)}x)\n"
+            f"• *Open Positions ({len(pos_map)}/3):*\n{pos_block}\n"
+            f"━━━━━━━━━━━━━━━\n"
+            f"Commands: `/status`, `/positions`, `/close ALL`, `/close SOL`, `/buy SOL`, `/sell SOL`, `/risk 10`, `/tune`"
+        )
+
+    async def run_30m_autonomous_optimizer(self, manual_trigger=False):
+        """
+        Runs every 30 minutes completely locally (Zero Antigravity Quota!).
+        Audits recent trades & scan telemetry, auto-tunes v18_config.json if needed,
+        and logs + sends a concise Telegram summary.
+        """
+        pnl_data = load_json_safe(PNL_FILE, {})
+        cfg      = load_json_safe(CONFIG_FILE, {})
+        trades   = pnl_data.get("trades", [])
+        recent   = trades[-10:] if len(trades) >= 10 else trades
+
+        recent_wins = sum(1 for t in recent if float(t.get("pnl", 0)) > 0)
+        recent_wr   = (recent_wins / len(recent) * 100.0) if recent else 50.0
+        recent_pnl  = sum(float(t.get("pnl", 0)) for t in recent)
+
+        # Check how many trades happened in the last 60 minutes
+        now_dt = datetime.now()
+        trades_last_hour = 0
+        for t in reversed(trades[-20:]):
+            try:
+                tdt = datetime.fromisoformat(t["timestamp"])
+                if (now_dt - tdt).total_seconds() <= 3600:
+                    trades_last_hour += 1
+            except Exception:
+                pass
+
+        old_vol = float(cfg.get("vol_spike_multiplier", 2.6))
+        new_vol = old_vol
+        action_note = "Parameters optimal. Maintaining Golden Era thresholds."
+
+        # Rule 1: If recent win rate dropped below 45%, tighten volume spike & CVD threshold to protect capital
+        if len(recent) >= 5 and recent_wr < 45.0 and recent_pnl < 0:
+            new_vol = min(3.4, round(old_vol * 1.06, 2))
+            cfg["vol_spike_multiplier"] = new_vol
+            action_note = f"Recent 10-trade WR ({recent_wr:.0f}%) dipped -> Tightened Vol Spike {old_vol}x → {new_vol}x"
+        # Rule 2: If zero trades in last hour and Vol threshold is high (>2.2x), relax slightly to capture opportunities
+        elif trades_last_hour == 0 and old_vol > 2.2:
+            new_vol = max(2.1, round(old_vol * 0.95, 2))
+            cfg["vol_spike_multiplier"] = new_vol
+            action_note = f"0 trades in last 60m -> Slightly relaxed Vol Spike {old_vol}x → {new_vol}x"
+        # Rule 3: Strong winning streak (WR >= 60%)
+        elif len(recent) >= 5 and recent_wr >= 60.0:
+            new_vol = max(2.1, round(old_vol * 0.97, 2))
+            cfg["vol_spike_multiplier"] = new_vol
+            action_note = f"Hot streak ({recent_wr:.0f}% WR) -> Optimized Vol Spike {old_vol}x → {new_vol}x"
+
+        with open(CONFIG_FILE, "w") as f:
+            json.dump(cfg, f, indent=4)
+
+        # Zero-Antigravity-Quota Direct Gemini API Quantitative Critique (if GEMINI_API_KEY in .env)
+        ai_note = ""
+        if GEMINI_API_KEY and (manual_trigger or new_vol != old_vol or len(recent) >= 5):
+            try:
+                summary_str = ", ".join([f"{t.get('symbol','').split('/')[0]}({t.get('side')}):${t.get('pnl',0):+.3f}[{t.get('reason','')}]" for t in recent[-8:]])
+                prompt = (
+                    f"You are the local V18 Quant Risk Engine. Last 8 trades (net of 0.08% fee): {summary_str}. "
+                    f"Recent WR: {recent_wr:.0f}%, VolSpikeReq: {new_vol}x. "
+                    f"Give a 1-sentence tactical quantitative observation (under 25 words)."
+                )
+                g_url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key={GEMINI_API_KEY}"
+                async with httpx.AsyncClient(verify=False, timeout=10.0) as client:
+                    gr = await client.post(g_url, json={"contents": [{"parts": [{"text": prompt}]}]})
+                    if gr.status_code == 200:
+                        ai_note = gr.json()["candidates"][0]["content"]["parts"][0]["text"].strip()
+            except Exception:
+                pass
+
+        log_guardian(f"30m Audit Complete: {action_note}" + (f" | AI: {ai_note}" if ai_note else ""))
+        if manual_trigger or new_vol != old_vol:
+            msg = (
+                f"🧠 *V18 30-MIN AUTONOMOUS OPTIMIZER*\n"
+                f"• *Action:* {action_note}\n"
+                f"• *Wallet:* `${pnl_data.get('capital', 100):.2f}` | *Last 10 WR:* `{recent_wr:.0f}%`"
+            )
+            if ai_note:
+                msg += f"\n• *Local Quant AI:* _{ai_note}_"
+            await self.send_telegram(msg)
+
+    async def poll_telegram_commands(self):
+        """Poll Telegram getUpdates so user can send commands from their phone anytime."""
+        if not self.tg_active:
+            return
+        url = f"https://api.telegram.org/bot{TELEGRAM_TOKEN}/getUpdates"
+        params = {"offset": self.last_update_id + 1, "timeout": 2}
+        try:
+            async with httpx.AsyncClient(verify=False, timeout=6.0) as client:
+                r = await client.get(url, params=params)
+                if r.status_code != 200:
+                    return
+                data = r.json()
+                for upd in data.get("result", []):
+                    self.last_update_id = upd["update_id"]
+                    msg = upd.get("message", {})
+                    text = (msg.get("text") or "").strip()
+                    if not text:
+                        continue
+                    await self.handle_command(text)
+        except Exception:
+            pass
+
+    async def handle_command(self, text: str):
+        log_guardian(f"Received remote command: {text}")
+        parts = text.strip().split()
+        cmd   = parts[0].lower()
+
+        if cmd in ["/start", "/help", "help"]:
+            await self.send_telegram(self.format_status_report())
+
+        elif cmd in ["/status", "status", "/positions", "positions"]:
+            await self.send_telegram(self.format_status_report())
+
+        elif cmd in ["/tune", "tune", "/audit"]:
+            await self.run_30m_autonomous_optimizer(manual_trigger=True)
+
+        elif cmd in ["/close", "close"] and len(parts) >= 2:
+            target = parts[1].upper()
+            pos_map = load_json_safe(POSITIONS_FILE, {})
+            if target == "ALL":
+                for s in list(pos_map.keys()):
+                    push_bot_command({"action": "CLOSE_POSITION", "symbol": s})
+                await self.send_telegram("🚨 Dispatched `CLOSE ALL` positions command to V18 engine!")
+            else:
+                full_sym = target if "/USDT" in target else f"{target}/USDT:USDT"
+                push_bot_command({"action": "CLOSE_POSITION", "symbol": full_sym})
+                await self.send_telegram(f"🚨 Dispatched `CLOSE` command for `{full_sym}`!")
+
+        elif cmd in ["/buy", "/sell", "buy", "sell"] and len(parts) >= 2:
+            side = "BUY" if "buy" in cmd else "SELL"
+            coin = parts[1].upper().replace("/USDT:USDT", "").replace("USDT", "")
+            full_sym = f"{coin}/USDT:USDT"
+            prices = load_json_safe(os.path.join(WORKSPACE, "v18_live_prices.json"), {})
+            ref_p = float(prices.get(full_sym, 0))
+            if ref_p <= 0:
+                await self.send_telegram(f"⚠️ Price for `{full_sym}` not in live cache yet. Wait 3s and retry.")
+                return
+            tp = round(ref_p * (1.009 if side == "BUY" else 0.991), 6)
+            sl = round(ref_p * (0.9955 if side == "BUY" else 1.0045), 6)
+            push_bot_command({"action": "OPEN_MANUAL", "symbol": full_sym, "side": side, "price": ref_p, "tp": tp, "sl": sl})
+            await self.send_telegram(f"⚡ Dispatched manual *{side}* on `{full_sym}` @ `${ref_p:,.6g}` (TP: `{tp}`, SL: `{sl}`)!")
+
+        elif cmd in ["/risk", "risk"] and len(parts) >= 2:
+            try:
+                new_r = float(parts[1])
+                cfg = load_json_safe(CONFIG_FILE, {})
+                cfg["risk_per_trade_pct"] = max(1.0, min(25.0, new_r))
+                with open(CONFIG_FILE, "w") as f:
+                    json.dump(cfg, f, indent=4)
+                await self.send_telegram(f"💾 Updated Alpha Risk per trade to `{cfg['risk_per_trade_pct']}%`!")
+            except Exception as e:
+                await self.send_telegram(f"⚠️ Invalid risk value: {e}")
+
+        elif cmd in ["/restart", "restart"]:
+            os.system("pkill -9 -f run_v18_async.py 2>/dev/null")
+            await self.check_and_heal_processes()
+
+        else:
+            # Natural-language AI Assistant on iPhone Telegram (uses direct GEMINI_API_KEY = 0 Antigravity credits!)
+            status_summary = self.format_status_report()
+            if GEMINI_API_KEY:
+                try:
+                    pnl_data = load_json_safe(PNL_FILE, {})
+                    recent_t = pnl_data.get("trades", [])[-8:]
+                    t_str = ", ".join([f"{t.get('symbol','').split('/')[0]}({t.get('side')}):${t.get('pnl',0):+.3f}[{t.get('reason','')}]" for t in recent_t])
+                    prompt = (
+                        f"You are x.ANTIGRAVITY V18 (powered by Gemini 3.8 Flash), the user's autonomous crypto futures trading bot talking to them on their iPhone via Telegram while their Mac lid is closed.\n"
+                        f"Current Live Status:\n{status_summary}\n"
+                        f"Last 8 Completed Trades (net of real 0.08% Binance fees): {t_str}\n"
+                        f"User message from iPhone: {text}\n"
+                        f"Reply directly, warmly, and concisely in 2-5 sentences with exact live numbers and actionable quant insight."
+                    )
+                    g_url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key={GEMINI_API_KEY}"
+                    async with httpx.AsyncClient(verify=False, timeout=10.0) as client:
+                        gr = await client.post(g_url, json={"contents": [{"parts": [{"text": prompt}]}]})
+                        if gr.status_code == 200:
+                            reply = gr.json()["candidates"][0]["content"]["parts"][0]["text"].strip()
+                            await self.send_telegram(f"🤖 *x.ANTIGRAVITY AI (Gemini 3.8):*\n{reply}")
+                            return
+                except Exception as e:
+                    log_guardian(f"AI Chat error: {e}")
+            await self.send_telegram(status_summary)
+
+    async def run_forever(self):
+        log_guardian("Autonomous Guardian V18 Initialized (Zero Antigravity Quota Mode).")
+        await self.send_telegram(
+            "🦅 *x.ANTIGRAVITY V18 AUTONOMOUS GUARDIAN ONLINE*\n"
+            "• 24/7 Local Self-Healing + 30-Min Optimizer active (uses 0% Antigravity quota).\n"
+            "• Reply `/status` anytime from your phone to check or control the bot!"
+        )
+        cycle = 0
+        while True:
+            cycle += 1
+            try:
+                await self.poll_telegram_commands()
+                await self.check_trade_events()
+
+                if cycle % 12 == 0:  # Every ~60 seconds
+                    await self.check_and_heal_processes()
+
+                if (time.time() - self.last_30m_audit_ts) >= 1800:  # Every 30 minutes
+                    self.last_30m_audit_ts = time.time()
+                    await self.run_30m_autonomous_optimizer(manual_trigger=False)
+            except Exception as e:
+                log_guardian(f"Loop error: {e}")
+
+            await asyncio.sleep(5)
+
+
+if __name__ == "__main__":
+    guardian = SovereignAutonomousGuardianV18()
+    asyncio.run(guardian.run_forever())

@@ -1,0 +1,18 @@
+{
+  "SUI/USDT:USDT": {
+    "side": "SELL",
+    "entry_price": 0.6634,
+    "current_price": 0.6656,
+    "qty": 33.610087520881805,
+    "notional": 22.3,
+    "leverage": 5,
+    "tp": 0.6574293999999999,
+    "sl": 0.6663853,
+    "peak_price": 0.6631,
+    "trailing_active": false,
+    "breakeven_locked": false,
+    "unrealized_pnl": -0.0739,
+    "time": 1795709147.9115012,
+    "opened_at": "2026-11-26T19:05:47.911503"
+  }
+}
