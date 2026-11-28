@@ -108,7 +108,7 @@ class SovereignAutonomousGuardianV18:
             log_guardian("Engine offline or stalled! Auto-restarting run_v18_async.py...")
             os.system("pkill -9 -f run_v18_async.py 2>/dev/null")
             time.sleep(1)
-            os.system(f"cd {WORKSPACE} && PYTHONUNBUFFERED=1 nohup /usr/bin/caffeinate -dimsu {WORKSPACE}/venv/bin/python3 -u {WORKSPACE}/run_v18_async.py >> {LOG_FILE} 2>&1 &")
+            os.system(f"cd {WORKSPACE} && PYTHONUNBUFFERED=1 nohup /usr/bin/caffeinate -is {WORKSPACE}/venv/bin/python3 -u {WORKSPACE}/run_v18_async.py >> {LOG_FILE} 2>&1 &")
             await self.send_telegram("🛡️ *V18 GUARDIAN AUTO-HEAL*\nEngine process was restarted automatically.")
 
         if not dash_ok:
@@ -236,19 +236,19 @@ class SovereignAutonomousGuardianV18:
         new_vol = old_vol
         action_note = "Parameters optimal. Maintaining Golden Era thresholds."
 
-        # Rule 1: If recent win rate dropped below 45%, tighten volume spike & CVD threshold to protect capital
-        if len(recent) >= 5 and recent_wr < 45.0 and recent_pnl < 0:
-            new_vol = min(3.4, round(old_vol * 1.06, 2))
+        # Rule 1: If zero trades in last 60 minutes and Vol threshold is above 2.15x, relax toward 2.15x so bot doesn't sit idle
+        if trades_last_hour == 0 and old_vol > 2.15:
+            new_vol = max(2.15, round(old_vol * 0.94, 2))
+            cfg["vol_spike_multiplier"] = new_vol
+            action_note = f"0 trades in last 60m -> Relaxed Vol Spike {old_vol}x → {new_vol}x"
+        # Rule 2: If recent win rate dropped below 45% (and at least 1 trade happened in last hour), tighten up to max 2.75x
+        elif trades_last_hour > 0 and len(recent) >= 5 and recent_wr < 45.0 and recent_pnl < 0:
+            new_vol = min(2.75, round(old_vol * 1.05, 2))
             cfg["vol_spike_multiplier"] = new_vol
             action_note = f"Recent 10-trade WR ({recent_wr:.0f}%) dipped -> Tightened Vol Spike {old_vol}x → {new_vol}x"
-        # Rule 2: If zero trades in last hour and Vol threshold is high (>2.2x), relax slightly to capture opportunities
-        elif trades_last_hour == 0 and old_vol > 2.2:
-            new_vol = max(2.1, round(old_vol * 0.95, 2))
-            cfg["vol_spike_multiplier"] = new_vol
-            action_note = f"0 trades in last 60m -> Slightly relaxed Vol Spike {old_vol}x → {new_vol}x"
         # Rule 3: Strong winning streak (WR >= 60%)
         elif len(recent) >= 5 and recent_wr >= 60.0:
-            new_vol = max(2.1, round(old_vol * 0.97, 2))
+            new_vol = max(2.10, round(old_vol * 0.97, 2))
             cfg["vol_spike_multiplier"] = new_vol
             action_note = f"Hot streak ({recent_wr:.0f}% WR) -> Optimized Vol Spike {old_vol}x → {new_vol}x"
 

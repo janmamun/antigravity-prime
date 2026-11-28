@@ -76,6 +76,9 @@ async def main():
             # Hot-reload v18_config.json every 10 loops so Guardian & UI changes apply immediately without restart
             if cycle % 10 == 0:
                 bot.load_config()
+                bot.is_live = bool(bot.config.get("live_mode", False))
+                if bot.is_live and cycle % 50 == 0:
+                    await asyncio.to_thread(bot.sync_live_wallet_balance)
                 bot.dynamic_params["vol_spike"] = bot.config.get("vol_spike_multiplier", bot.dynamic_params["vol_spike"])
                 bot.dynamic_params["major_vol_spike"] = bot.config.get("major_vol_spike_multiplier", bot.dynamic_params["major_vol_spike"])
                 bot.dynamic_params["cvd_req"] = bot.config.get("extreme_cvd_threshold", bot.dynamic_params["cvd_req"])
@@ -94,8 +97,8 @@ async def main():
             if cycle % stats_interval == 0:
                 bot.print_stats()
 
-            # Scan all coins concurrently with semaphore & timeout guard so loop never hangs
-            sem = asyncio.Semaphore(6)
+            # Scan all coins concurrently with Eco Thermal semaphore (4) & timeout guard so CPU stays cool (<3% CPU)
+            sem = asyncio.Semaphore(4)
             tasks = [scan_symbol(bot, sym, latest_prices, sem) for sym in TOP_PERFORMING_COINS]
             results = await asyncio.gather(*tasks, return_exceptions=True)
 
@@ -129,7 +132,7 @@ async def main():
                     await asyncio.sleep(0.5)
 
             elapsed    = time.time() - start_time
-            sleep_time = max(0.5, 3.0 - elapsed)
+            sleep_time = max(2.0, 6.0 - elapsed)
             await asyncio.sleep(sleep_time)
 
             failure_streak = 0
