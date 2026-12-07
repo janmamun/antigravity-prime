@@ -33,8 +33,15 @@ async def scan_symbol(bot, symbol, latest_prices, sem):
             current_price = float(df['Close'].iloc[-1])
             latest_prices[symbol] = current_price
 
-            # High-speed Breakeven Lock, Trailing Stop, and TP/SL position management
-            bot.manage_sim_positions(symbol, current_price)
+            # High-speed Conservative SL-First + Intra-Bar High/Low Wick Management
+            bar_h, bar_l = None, None
+            if symbol in bot.active_sim_positions:
+                pos_open_ts = float(bot.active_sim_positions[symbol].get("time", 0))
+                last_bar_open_ts = df['Timestamp'].iloc[-1].timestamp()
+                if last_bar_open_ts >= pos_open_ts:
+                    bar_h = float(df['High'].iloc[-1])
+                    bar_l = float(df['Low'].iloc[-1])
+            bot.manage_sim_positions(symbol, current_price, bar_high=bar_h, bar_low=bar_l)
 
             # Skip heavy orderbook/trades API calls if max open positions are already full
             max_pos = bot.config.get("max_open_positions", 3)
@@ -67,22 +74,32 @@ async def main():
     failure_streak = 0
     stats_interval = 100
     latest_prices  = {}
+    last_cfg_mtime = os.path.getmtime(bot.config_file) if os.path.exists(bot.config_file) else 0
 
     while True:
         cycle += 1
         try:
             start_time = time.time()
 
-            # Hot-reload v18_config.json every 10 loops so Guardian & UI changes apply immediately without restart
-            if cycle % 10 == 0:
-                bot.load_config()
-                bot.is_live = bool(bot.config.get("live_mode", False))
+            # Hot-reload v18_config.json ONLY when modified on disk so in-memory AI learning isn't wiped!
+            if cycle % 10 == 0 and os.path.exists(bot.config_file):
+                curr_mtime = os.path.getmtime(bot.config_file)
+                if curr_mtime != last_cfg_mtime:
+                    last_cfg_mtime = curr_mtime
+                    bot.load_config()
+                    bot.is_live = bool(bot.config.get("live_mode", False))
+                    bot.dynamic_params["vol_spike"] = bot.config.get("vol_spike_multiplier", bot.dynamic_params["vol_spike"])
+                    bot.dynamic_params["major_vol_spike"] = bot.config.get("major_vol_spike_multiplier", bot.dynamic_params["major_vol_spike"])
+                    bot.dynamic_params["cvd_req"] = bot.config.get("extreme_cvd_threshold", bot.dynamic_params["cvd_req"])
+                    bot.dynamic_params["obi_req"] = bot.config.get("obi_threshold", bot.dynamic_params["obi_req"])
                 if bot.is_live and cycle % 50 == 0:
                     await asyncio.to_thread(bot.sync_live_wallet_balance)
-                bot.dynamic_params["vol_spike"] = bot.config.get("vol_spike_multiplier", bot.dynamic_params["vol_spike"])
-                bot.dynamic_params["major_vol_spike"] = bot.config.get("major_vol_spike_multiplier", bot.dynamic_params["major_vol_spike"])
-                bot.dynamic_params["cvd_req"] = bot.config.get("extreme_cvd_threshold", bot.dynamic_params["cvd_req"])
-                bot.dynamic_params["obi_req"] = bot.config.get("obi_threshold", bot.dynamic_params["obi_req"])
+
+            # Pre-scan BTC 5m/15m macro momentum so all 13 coins evaluate current BTC regime
+            try:
+                await asyncio.wait_for(asyncio.to_thread(bot.update_btc_macro), timeout=5.0)
+            except Exception:
+                pass
 
             # Process any manual UI / Telegram commands (Open Trade, Atomic Update TP/SL, Terminate Position)
             bot.process_dashboard_commands(latest_prices)

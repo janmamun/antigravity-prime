@@ -108,7 +108,7 @@ class SovereignAutonomousGuardianV18:
             log_guardian("Engine offline or stalled! Auto-restarting run_v18_async.py...")
             os.system("pkill -9 -f run_v18_async.py 2>/dev/null")
             time.sleep(1)
-            os.system(f"cd {WORKSPACE} && PYTHONUNBUFFERED=1 nohup /usr/bin/caffeinate -is {WORKSPACE}/venv/bin/python3 -u {WORKSPACE}/run_v18_async.py >> {LOG_FILE} 2>&1 &")
+            os.system(f"cd {WORKSPACE} && PYTHONUNBUFFERED=1 nohup /usr/bin/caffeinate -is /usr/sbin/taskpolicy -b {WORKSPACE}/venv/bin/python3 -u {WORKSPACE}/run_v18_async.py >> {LOG_FILE} 2>&1 &")
             await self.send_telegram("🛡️ *V18 GUARDIAN AUTO-HEAL*\nEngine process was restarted automatically.")
 
         if not dash_ok:
@@ -191,7 +191,7 @@ class SovereignAutonomousGuardianV18:
         pos_lines = []
         for s, p in pos_map.items():
             pos_lines.append(f"  - `{s.split('/')[0]}` ({p.get('side')}): Entry `{p.get('entry_price'):,.5g}` | uPnL `${p.get('unrealized_pnl',0):+.3f}`")
-        pos_block = "\n".join(pos_lines) if pos_lines else "  None (Scanning 19 Golden Era coins)"
+        pos_block = "\n".join(pos_lines) if pos_lines else "  None (Scanning 13 Institutional coins)"
 
         return (
             f"🦅 *x.ANTIGRAVITY V18 STATUS*\n"
@@ -236,9 +236,9 @@ class SovereignAutonomousGuardianV18:
         new_vol = old_vol
         action_note = "Parameters optimal. Maintaining Golden Era thresholds."
 
-        # Rule 1: If zero trades in last 60 minutes and Vol threshold is above 2.15x, relax toward 2.15x so bot doesn't sit idle
-        if trades_last_hour == 0 and old_vol > 2.15:
-            new_vol = max(2.15, round(old_vol * 0.94, 2))
+        # Rule 1: If zero trades in last 60 minutes and Vol threshold is above 2.30x, relax toward 2.30x
+        if trades_last_hour == 0 and old_vol > 2.30:
+            new_vol = max(2.30, round(old_vol * 0.95, 2))
             cfg["vol_spike_multiplier"] = new_vol
             action_note = f"0 trades in last 60m -> Relaxed Vol Spike {old_vol}x → {new_vol}x"
         # Rule 2: If recent win rate dropped below 45% (and at least 1 trade happened in last hour), tighten up to max 2.75x
@@ -248,7 +248,7 @@ class SovereignAutonomousGuardianV18:
             action_note = f"Recent 10-trade WR ({recent_wr:.0f}%) dipped -> Tightened Vol Spike {old_vol}x → {new_vol}x"
         # Rule 3: Strong winning streak (WR >= 60%)
         elif len(recent) >= 5 and recent_wr >= 60.0:
-            new_vol = max(2.10, round(old_vol * 0.97, 2))
+            new_vol = max(2.20, round(old_vol * 0.97, 2))
             cfg["vol_spike_multiplier"] = new_vol
             action_note = f"Hot streak ({recent_wr:.0f}% WR) -> Optimized Vol Spike {old_vol}x → {new_vol}x"
 

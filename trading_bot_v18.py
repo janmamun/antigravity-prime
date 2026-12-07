@@ -12,18 +12,17 @@ from proxy_manager import ProxyManager
 warnings.filterwarnings('ignore')
 
 # ─────────────────────────────────────────────────────────────
-# TIERED ASSET ALLOCATION (Backtest-Pruned Golden Era Winners)
-# Dropped chronic chop bleeders: PAXG, DOGE, BNB, SLP, XRP
+# TIERED ASSET ALLOCATION (Phase 5 Institutional Pruned Universe)
+# Purged slow laggards AXS & LPT; prioritized high-liquidity BTC/ETH first.
 # ─────────────────────────────────────────────────────────────
 ALPHA_TIER_COINS = [
-    "PUMP/USDT:USDT", "NOM/USDT:USDT", "GPS/USDT:USDT", "MORPHO/USDT:USDT",
-    "ENSO/USDT:USDT", "KAIA/USDT:USDT", "SOMI/USDT:USDT", "INIT/USDT:USDT",
-    "MEME/USDT:USDT", "SENT/USDT:USDT", "WCT/USDT:USDT",
+    "WCT/USDT:USDT", "INIT/USDT:USDT", "KAIA/USDT:USDT",
 ]
 
 MAJOR_TIER_COINS = [
-    "SOL/USDT:USDT",  "SUI/USDT:USDT",  "AVAX/USDT:USDT", "LINK/USDT:USDT",
-    "ETH/USDT:USDT",  "BTC/USDT:USDT",  "AXS/USDT:USDT",  "LPT/USDT:USDT",
+    "BTC/USDT:USDT",  "ETH/USDT:USDT",  "SOL/USDT:USDT",  "AVAX/USDT:USDT",
+    "LINK/USDT:USDT", "SUI/USDT:USDT",  "NEAR/USDT:USDT", "ADA/USDT:USDT",
+    "ARB/USDT:USDT",  "DOT/USDT:USDT",
 ]
 
 TOP_PERFORMING_COINS = ALPHA_TIER_COINS + MAJOR_TIER_COINS
@@ -75,6 +74,7 @@ class OrderFlowScalperV18:
         # ── Auto-Blacklist Sentinel & Macro BTC Regime Tracking ─
         self.symbol_stats = {}
         self.btc_5m_change_pct = 0.0
+        self.btc_15m_change_pct = 0.0
         self._init_symbol_stats()
 
         load_dotenv()
@@ -138,6 +138,33 @@ class OrderFlowScalperV18:
         except Exception as e:
             print(f"⚠️ [LIVE WALLET SYNC] Could not fetch live balance: {e}")
         return self.capital
+
+    def update_btc_macro(self):
+        """Pre-scan BTC 5m and 15m momentum (cached 8s) so altcoins never evaluate stale BTC state."""
+        try:
+            cache_key = "btc_macro"
+            now = time.time()
+            if cache_key in self._cache and (now - self._cache[cache_key]['time']) < 8:
+                val = self._cache[cache_key]['val']
+                self.btc_5m_change_pct = val["c5"]
+                self.btc_15m_change_pct = val["c15"]
+                return val
+
+            ohlcv = self.market_exch.fetch_ohlcv("BTC/USDT:USDT", '1m', limit=18)
+            if not ohlcv or len(ohlcv) < 16:
+                return {"c5": self.btc_5m_change_pct, "c15": self.btc_15m_change_pct}
+
+            closes = [float(c[4]) for c in ohlcv]
+            curr = closes[-1]
+            c5 = ((curr - closes[-6]) / closes[-6]) * 100.0 if closes[-6] > 0 else 0.0
+            c15 = ((curr - closes[-16]) / closes[-16]) * 100.0 if closes[-16] > 0 else 0.0
+            self.btc_5m_change_pct = c5
+            self.btc_15m_change_pct = c15
+            val = {"c5": c5, "c15": c15}
+            self._cache[cache_key] = {'val': val, 'time': now}
+            return val
+        except Exception:
+            return {"c5": self.btc_5m_change_pct, "c15": self.btc_15m_change_pct}
 
     def _is_funding_rate_safe(self, symbol, side):
         """Safeguard #4: Block opening a position right into an extreme perpetual funding fee spike (> 0.15%)."""
@@ -493,6 +520,68 @@ class OrderFlowScalperV18:
         except Exception:
             return {"cvd": 0.0, "total_volume": 0.0, "whale_buys": 0, "whale_sells": 0}
 
+    def _get_htf_5m_trend(self, symbol):
+        """Phase 2 Offensive Upgrade #1: Fetch 5-minute Higher-Timeframe (HTF) EMA9/EMA21 & 15m momentum (cached 60s).
+        Ensures we only enter 1m signals when the 5-minute macro trend is actually moving in our direction!
+        """
+        try:
+            cache_key = f"htf5m_{symbol}"
+            now = time.time()
+            if cache_key in self._cache and (now - self._cache[cache_key]['time']) < 60:
+                return self._cache[cache_key]['val']
+
+            ohlcv = self.market_exch.fetch_ohlcv(symbol, '5m', limit=55)
+            if not ohlcv or len(ohlcv) < 25:
+                return {"bull": False, "bear": False, "ema9": 0.0, "ema21": 0.0, "ema50": 0.0, "range_1h_pct": 1.0, "er_1h": 0.30, "rsi5m": 50.0}
+
+            closes = pd.Series([float(c[4]) for c in ohlcv])
+            highs  = pd.Series([float(c[2]) for c in ohlcv])
+            lows   = pd.Series([float(c[3]) for c in ohlcv])
+            ema9   = float(closes.ewm(span=9, adjust=False).mean().iloc[-1])
+            ema21  = float(closes.ewm(span=21, adjust=False).mean().iloc[-1])
+            ema50  = float(closes.ewm(span=50, adjust=False).mean().iloc[-1])
+            last_c = float(closes.iloc[-1])
+            prev3  = float(closes.iloc[-4])  # 15 minutes ago
+            # 1-Hour (12 x 5m bars) high-low range % & Kaufman Efficiency Ratio (ER)
+            h1_high = float(highs.iloc[-12:].max())
+            h1_low  = float(lows.iloc[-12:].min())
+            range_1h_pct = ((h1_high - h1_low) / max(last_c, 1e-9)) * 100.0
+            net_move  = abs(last_c - float(closes.iloc[-13]))
+            path_move = float(closes.diff().abs().iloc[-12:].sum()) + 1e-9
+            er_1h     = net_move / path_move
+            rsi5m_raw = float(self._calculate_rsi(closes, 14).iloc[-1])
+            rsi5m     = 50.0 if pd.isna(rsi5m_raw) else rsi5m_raw
+
+            # Phase 4 Fix: Strictly mutually-exclusive 5m trend + 4h EMA50 anti-dead-cat-bounce filter!
+            macro_allows_bull = (last_c >= ema50 * 0.990) or (ema9 > ema21 * 1.0015 and last_c > prev3 * 1.002)
+            macro_allows_bear = (last_c <= ema50 * 1.010) or (ema9 < ema21 * 0.9985 and last_c < prev3 * 0.998)
+
+            is_htf_bull = (ema9 > ema21 * 1.0003) and (last_c >= ema9 * 0.9998) and (last_c > prev3) and macro_allows_bull
+            is_htf_bear = (not is_htf_bull) and (ema9 < ema21 * 0.9997) and (last_c <= ema9 * 1.0002) and (last_c < prev3) and macro_allows_bear
+
+            res = {
+                "bull": is_htf_bull,
+                "bear": is_htf_bear,
+                "ema9": ema9,
+                "ema21": ema21,
+                "ema50": ema50,
+                "range_1h_pct": range_1h_pct,
+                "er_1h": er_1h,
+                "rsi5m": rsi5m,
+            }
+            self._cache[cache_key] = {'val': res, 'time': now}
+            return res
+        except Exception:
+            return {"bull": True, "bear": True, "ema9": 0.0, "ema21": 0.0, "ema50": 0.0, "range_1h_pct": 1.0, "er_1h": 0.30, "rsi5m": 50.0}
+
+    @staticmethod
+    def _calculate_rsi(series, period=14):
+        delta = series.diff()
+        gain  = delta.clip(lower=0).ewm(alpha=1.0 / period, adjust=False).mean()
+        loss  = (-delta.clip(upper=0)).ewm(alpha=1.0 / period, adjust=False).mean()
+        rs    = gain / (loss + 1e-9)
+        return 100.0 - (100.0 / (1.0 + rs))
+
     @staticmethod
     def _calculate_atr(df, period=14):
         high_low = df['High'] - df['Low']
@@ -555,6 +644,18 @@ class OrderFlowScalperV18:
         box_30m_low  = float(df['Low'].iloc[-31:-1].min())
         box_height   = max(box_30m_high - box_30m_low, 1e-9)
         pos_in_box   = (current_price - box_30m_low) / box_height  # 0.0 = at 30m Low, 1.0 = at 30m High
+        box_range_pct = (box_height / max(current_price, 1e-9)) * 100.0
+        atr_pct       = (atr / max(current_price, 1e-9)) * 100.0
+
+        # Phase 5.1 Chop Immunity: Blocks <0.52% Sunday chop (e.g. AXS 0.46%) while allowing 0.53%+ pre-breakout bases
+        min_box_pct = 0.52 if symbol in MAJOR_TIER_COINS else 0.68
+        min_atr_pct = 0.050 if symbol in MAJOR_TIER_COINS else 0.070
+        if box_range_pct < min_box_pct and atr_pct < min_atr_pct:
+            return {
+                "symbol": symbol, "signal": "WAIT",
+                "vol_mult": round(vol_multiple, 2), "pos_in_box": round(pos_in_box * 100, 1),
+                "reasons": [f"Dead-Flat Range Guard (30mBox: {box_range_pct:.2f}% < {min_box_pct:.2f}% & ATR: {atr_pct:.3f}%)"]
+            }
 
         # Check for Golden Era PDL/PDH Liquidity Sweep (wicked near/outside 30m box & reclaimed, still in valid half of box)
         recent_low  = float(df['Low'].iloc[-3:].min())
@@ -577,16 +678,10 @@ class OrderFlowScalperV18:
             and (sma20 <= sma40 * 1.002)
         )
 
-        # 3. Tier & Time-of-Day Thresholds
+        # 3. Tier & Time-of-Day Thresholds (5m HTF Trend + Volatility Floor now handles midday quality without inflating spike_req by 1.15x!)
         spike_req = self.dynamic_params["major_vol_spike"] if symbol in MAJOR_TIER_COINS else self.dynamic_params["vol_spike"]
         cvd_req   = self.dynamic_params["cvd_req"]
         obi_req   = self.dynamic_params["obi_req"]
-
-        # Mid-Day London Chop Filter (08:00 - 15:59 local time had 40% WR in backtest -> require 1.15x higher conviction)
-        curr_hour = datetime.now().hour
-        if self.config.get("midday_chop_filter_enabled", True) and (8 <= curr_hour < 16):
-            spike_req *= 1.15
-            cvd_req   *= 1.12
 
         # If a confirmed 30m PDL/PDH liquidity sweep occurred, relax volume requirement (Golden Era V17 edge)
         effective_spike_req = spike_req * 0.75 if (bullish_pdl_sweep or bearish_pdh_sweep) else spike_req
@@ -608,55 +703,86 @@ class OrderFlowScalperV18:
         obi  = ob.get("obi", 0.0)
         spread_pct = ob.get("spread_pct", 0.0)
 
-        if spread_pct > 0.0006:
+        max_spread = 0.0006 if symbol in MAJOR_TIER_COINS else 0.0011
+        if spread_pct > max_spread:
             return {
                 "symbol": symbol, "signal": "WAIT",
                 "vol_mult": round(vol_multiple, 2), "pos_in_box": round(pos_in_box * 100, 1),
-                "reasons": [f"Spread too wide ({spread_pct*100:.3f}% > 0.06%)"]
+                "reasons": [f"Spread too wide ({spread_pct*100:.3f}% > {max_spread*100:.2f}%)"]
             }
 
+        # 5. Fetch 5-Minute Higher-Timeframe (HTF) Trend Alignment, Efficiency Ratio & RSI
+        htf = self._get_htf_5m_trend(symbol)
+        er_1h = float(htf.get("er_1h", 0.30))
+        if box_range_pct < min_box_pct and htf.get("range_1h_pct", 1.0) < 1.05 and vol_multiple < 3.0:
+            return {
+                "symbol": symbol, "signal": "WAIT",
+                "vol_mult": round(vol_multiple, 2), "pos_in_box": round(pos_in_box * 100, 1),
+                "reasons": [f"Narrow Box Chop Guard (30m:{box_range_pct:.2f}%, 1h:{htf.get('range_1h_pct', 0):.2f}%)"]
+            }
+        if er_1h < 0.22 and vol_multiple < 3.0:
+            return {
+                "symbol": symbol, "signal": "WAIT",
+                "vol_mult": round(vol_multiple, 2), "pos_in_box": round(pos_in_box * 100, 1),
+                "reasons": [f"Whipsaw Chop Guard (1h Efficiency {er_1h:.2f} < 0.22)"]
+            }
+
+        rsi_1m_raw = float(self._calculate_rsi(df['Close'], 14).iloc[-1])
+        rsi_1m_val = 50.0 if pd.isna(rsi_1m_raw) else rsi_1m_raw
+        rsi_5m_val = float(htf.get("rsi5m", 50.0))
+        bar_rng    = max(float(df['High'].iloc[-1]) - float(df['Low'].iloc[-1]), 1e-9)
+        close_pos  = (current_price - float(df['Low'].iloc[-1])) / bar_rng
+        vwap_stretch_pct = (abs(current_price - vwap) / max(vwap, 1e-9)) * 100.0
+
         reasons = [
-            f"Vol: {vol_multiple:.1f}x (Req: {effective_spike_req:.2f}x) | CVD: {cvd:+.2f} | OBI: {obi:+.2f} | 30mBox: {pos_in_box*100:.0f}% | BTC5m: {self.btc_5m_change_pct:+.2f}%"
+            f"Vol: {vol_multiple:.1f}x (Req: {effective_spike_req:.2f}x) | CVD: {cvd:+.2f} | OBI: {obi:+.2f} | 30mBox: {pos_in_box*100:.0f}% (Rng:{box_range_pct:.2f}%) | 5mTrend:{'BULL' if htf['bull'] else ('BEAR' if htf['bear'] else 'FLAT')} (ER:{er_1h:.2f}) | BTC5m: {self.btc_5m_change_pct:+.2f}%"
         ]
 
-        # ── LONG EVALUATION (Golden Era Rules — Upgraded with Sweet-Spot Box & Strict BTC5m) ─────
-        # 1. Fixed Whale Boolean Bug & require positive OBI >= +0.10!
-        # 2. Sweet-Spot 30m Box: standard Longs only in 18% - 72% of box (no buying 77-88% exhaustion tops like ETH/AXS!).
-        #    True Top-5 Ask Vacuum allows up to 80% max. Never buy > 80% of 30m box!
-        # 3. Strict BTC 5m macro alignment: BTC5m must be >= -0.02% for Altcoin Longs (fixes WCT/AXS entries during -0.08% BTC dips).
-        is_bull_trend = (current_price >= vwap) and (current_price >= sma20 * 0.999) and (sma20 >= sma40 * 0.998)
-        btc_allows_long = (self.btc_5m_change_pct >= -0.03) if "BTC/" in symbol else (self.btc_5m_change_pct >= -0.02)
-        not_bull_trap = (0.15 <= pos_in_box <= 0.72) or (
-            0.72 < pos_in_box <= 0.80 and ob["ask_vacuum"] and (obi >= max(obi_req, 0.30)) and (cvd >= 0.38)
-        )
+        is_strong_trend_er = (er_1h >= 0.34)
+        max_vwap_stretch   = 0.85 if is_strong_trend_er else 0.48
 
-        if (is_bull_trend or bullish_pdl_sweep) and (current_price >= vwap) and not_bull_trap and btc_allows_long:
-            if cvd >= cvd_req and obi >= 0.10 and (obi >= 0.16 or flow["whale_buys"] > flow["whale_sells"] or bullish_pdl_sweep):
-                fill_ask = ob.get("best_ask") if ob.get("best_ask", 0) > 0 else current_price
-                tag = "30m PDL Sweep + OrderFlow" if bullish_pdl_sweep else ("30m Breakout + Vacuum/Flow" if pos_in_box > 0.72 else "Golden Era MTF Trend + OBI/CVD")
-                reasons.append(f"🔥 LONG [{tag}]: AskFill={fill_ask:.5g} | VWAP={vwap:.5g} | ATR={atr:.5g}")
+        # ── LONG EVALUATION (Two-Regime: Range Pullback vs High-ER Trend Continuation Breakout) ─────
+        bar_bull_mom = (current_price >= float(df['Open'].iloc[-1])) and (current_price >= float(df['Close'].iloc[-3]))
+        is_bull_trend = (current_price >= vwap) and (current_price >= sma20) and (sma20 >= sma40 * 0.9985) and bar_bull_mom and htf["bull"]
+        btc_allows_long = (self.btc_5m_change_pct >= -0.05 and self.btc_15m_change_pct >= -0.25) if "BTC/" in symbol else (self.btc_5m_change_pct >= -0.08 and self.btc_15m_change_pct >= -0.25)
+        is_high_er_breakout_long = is_strong_trend_er and htf["bull"] and (0.65 < pos_in_box <= 1.04) and (cvd >= 0.25) and (obi >= 0.12) and (rsi_1m_val <= 69.0)
+        not_bull_trap = (0.18 <= pos_in_box <= 0.65) or is_high_er_breakout_long or (
+            0.65 < pos_in_box <= 0.78 and ob["ask_vacuum"] and (obi >= max(obi_req, 0.24)) and (cvd >= 0.30)
+        )
+        long_cvd_req = max(cvd_req, 0.22)
+        long_quality = (32.0 <= rsi_1m_val <= 70.0) and (rsi_5m_val <= 73.0) and (vwap_stretch_pct <= max_vwap_stretch) and (close_pos >= 0.55)
+
+        if (is_bull_trend or (bullish_pdl_sweep and htf["bull"])) and (current_price >= vwap) and not_bull_trap and btc_allows_long and long_quality:
+            fill_ask = ob.get("best_ask") if ob.get("best_ask", 0) > 0 else current_price
+            headroom_pct = ((box_30m_high - fill_ask) / max(fill_ask, 1e-9)) * 100.0
+            has_long_room = (headroom_pct >= 0.34) or is_high_er_breakout_long or (ob["ask_vacuum"] and obi >= 0.24 and cvd >= 0.30 and vol_multiple >= 2.6 and er_1h >= 0.28)
+            if has_long_room and (fill_ask >= vwap) and ((cvd >= long_cvd_req and obi >= 0.10) or (obi >= 0.24 and cvd >= 0.16) or (bullish_pdl_sweep and cvd >= 0.18 and obi >= 0.10)):
+                tag = "5m+1m PDL Sweep + OrderFlow" if bullish_pdl_sweep else ("High-ER Trend Breakout" if is_high_er_breakout_long else ("5m+1m Breakout + Vacuum" if pos_in_box > 0.65 else "5m+1m Golden Era Trend + OBI/CVD"))
+                reasons.append(f"🔥 LONG [{tag}]: AskFill={fill_ask:.5g} | VWAP={vwap:.5g} | Headroom={headroom_pct:.2f}% | ER={er_1h:.2f} | RSI1m={rsi_1m_val:.0f}")
                 return {
                     "symbol": symbol, "signal": "BUY", "reasons": reasons,
                     "price": fill_ask, "atr": atr, "obi": obi, "cvd": cvd,
                     "vol_mult": round(vol_multiple, 2)
                 }
 
-        # ── SHORT EVALUATION (Golden Era Rules — Upgraded with Sweet-Spot Box & Strict BTC5m) ────
-        # 1. Sweet-Spot 30m Box: standard Shorts only in 28% - 85% of box (no shorting 24% bottom like MORPHO!).
-        #    True Top-5 Bid Vacuum allows down to 20% min. Never short < 20% of 30m box!
-        # 2. Strict BTC 5m macro alignment: BTC5m must be <= +0.02% for Altcoin Shorts.
-        is_bear_trend = (current_price <= vwap * 0.9995) and (current_price <= sma20) and (sma20 <= sma40 * 1.002)
-        btc_allows_short = (self.btc_5m_change_pct <= 0.03) if "BTC/" in symbol else (self.btc_5m_change_pct <= 0.02)
-        not_bear_trap = (0.28 <= pos_in_box <= 0.85) or (
-            0.20 <= pos_in_box < 0.28 and ob["bid_vacuum"] and (obi <= -max(obi_req, 0.30)) and (cvd <= -0.38)
+        # ── SHORT EVALUATION (Two-Regime: Range Rejection vs High-ER Bear Breakdown) ────
+        bar_bear_mom = (current_price <= float(df['Open'].iloc[-1])) and (current_price <= float(df['Close'].iloc[-3]))
+        is_bear_trend = (current_price <= vwap * 0.9995) and (current_price <= sma20) and (sma20 <= sma40 * 1.0015) and bar_bear_mom and htf["bear"]
+        btc_allows_short = (self.btc_5m_change_pct <= 0.05 and self.btc_15m_change_pct <= 0.25) if "BTC/" in symbol else (self.btc_5m_change_pct <= 0.08 and self.btc_15m_change_pct <= 0.25)
+        is_high_er_breakdown_short = is_strong_trend_er and htf["bear"] and (-0.04 <= pos_in_box < 0.35) and (cvd <= -0.25) and (obi <= -0.12) and (rsi_1m_val >= 31.0)
+        not_bear_trap = (0.35 <= pos_in_box <= 0.82) or is_high_er_breakdown_short or (
+            0.22 <= pos_in_box < 0.35 and ob["bid_vacuum"] and (obi <= -max(obi_req, 0.24)) and (cvd <= -0.30)
         )
-        short_cvd_req = max(cvd_req * 1.25, 0.25)
+        short_cvd_req = max(cvd_req, 0.25)
+        short_quality = (30.0 <= rsi_1m_val <= 68.0) and (rsi_5m_val >= 27.0) and (vwap_stretch_pct <= max_vwap_stretch) and (close_pos <= 0.45)
 
-        if (is_bear_trend or bearish_pdh_sweep) and (current_price <= vwap) and not_bear_trap and btc_allows_short:
-            if cvd <= -short_cvd_req and obi <= -0.12 and (obi <= -0.18 or flow["whale_sells"] > flow["whale_buys"] or bearish_pdh_sweep):
-                fill_bid = ob.get("best_bid") if ob.get("best_bid", 0) > 0 else current_price
-                tag = "30m PDH Fakeout Sweep + OrderFlow" if bearish_pdh_sweep else ("30m Breakdown + Vacuum/Flow" if pos_in_box < 0.28 else "Golden Era Bear Trend + OBI/CVD")
-                reasons.append(f"🩸 SHORT [{tag}]: BidFill={fill_bid:.5g} | VWAP={vwap:.5g} | ATR={atr:.5g}")
+        if (is_bear_trend or (bearish_pdh_sweep and htf["bear"])) and (current_price <= vwap) and not_bear_trap and btc_allows_short and short_quality:
+            fill_bid = ob.get("best_bid") if ob.get("best_bid", 0) > 0 else current_price
+            downroom_pct = ((fill_bid - box_30m_low) / max(fill_bid, 1e-9)) * 100.0
+            has_short_room = (downroom_pct >= 0.34) or is_high_er_breakdown_short or (ob["bid_vacuum"] and obi <= -0.24 and cvd <= -0.30 and vol_multiple >= 2.6 and er_1h >= 0.28)
+            if has_short_room and (fill_bid <= vwap) and ((cvd <= -short_cvd_req and obi <= -0.10) or (obi <= -0.24 and cvd <= -0.16) or (bearish_pdh_sweep and cvd <= -0.18 and obi <= -0.10)):
+                tag = "30m PDH Fakeout Sweep + OrderFlow" if bearish_pdh_sweep else ("High-ER Bear Breakdown" if is_high_er_breakdown_short else ("30m Breakdown + Vacuum/Flow" if pos_in_box < 0.28 else "Golden Era Bear Trend + OBI/CVD"))
+                reasons.append(f"🩸 SHORT [{tag}]: BidFill={fill_bid:.5g} | VWAP={vwap:.5g} | Downroom={downroom_pct:.2f}% | ER={er_1h:.2f} | RSI1m={rsi_1m_val:.0f}")
                 return {
                     "symbol": symbol, "signal": "SELL", "reasons": reasons,
                     "price": fill_bid, "atr": atr, "obi": obi, "cvd": cvd,
@@ -803,12 +929,26 @@ class OrderFlowScalperV18:
                 return {"status": "ERROR", "msg": "SL placement failed -> Emergency market close executed"}
 
             try:
-                self.exchange.create_order(
-                    symbol, 'TAKE_PROFIT_MARKET', close_side, qty,
-                    params={'stopPrice': tp_price, 'reduceOnly': True, 'workingType': 'MARK_PRICE'}
-                )
+                half_qty = float(self.exchange.amount_to_precision(symbol, qty * 0.5))
+                rem_qty  = float(self.exchange.amount_to_precision(symbol, qty - half_qty))
+                p_tp_raw = fill_price * (1.0036 if side == "BUY" else 0.9964)
+                p_tp_price = float(self.exchange.price_to_precision(symbol, p_tp_raw))
+                if half_qty > 0 and rem_qty > 0:
+                    self.exchange.create_order(
+                        symbol, 'LIMIT', close_side, half_qty, p_tp_price,
+                        params={'reduceOnly': True, 'timeInForce': 'GTC'}
+                    )
+                    self.exchange.create_order(
+                        symbol, 'LIMIT', close_side, rem_qty, tp_price,
+                        params={'reduceOnly': True, 'timeInForce': 'GTC'}
+                    )
+                else:
+                    self.exchange.create_order(
+                        symbol, 'LIMIT', close_side, qty, tp_price,
+                        params={'reduceOnly': True, 'timeInForce': 'GTC'}
+                    )
             except Exception as tp_err:
-                print(f"⚠️ [LIVE TP NOTE] {symbol} TP order warning (SL is active & local engine will manage TP): {tp_err}")
+                print(f"⚠️ [LIVE TP NOTE] {symbol} TP Limit order warning (SL is active & local engine will manage TP): {tp_err}")
 
             print(f"🚀 [LIVE EXECUTED] {side} {qty} {symbol} @ {fill_price:.6g} | TP: {tp_price} | SL: {sl_price}")
             return {
@@ -830,7 +970,10 @@ class OrderFlowScalperV18:
             self.exchange.load_markets()
             orders = self.exchange.fetch_open_orders(symbol)
             for o in orders:
-                if o['type'] in ['STOP_MARKET', 'TAKE_PROFIT_MARKET', 'STOP', 'TAKE_PROFIT']:
+                o_type = (o.get('type') or '').upper()
+                is_tp_sl_stop = o_type in ['STOP_MARKET', 'TAKE_PROFIT_MARKET', 'STOP', 'TAKE_PROFIT']
+                is_reduce_limit = (o_type == 'LIMIT') and bool(o.get('reduceOnly') or o.get('info', {}).get('reduceOnly'))
+                if is_tp_sl_stop or is_reduce_limit:
                     self.exchange.cancel_order(o['id'], symbol)
 
             positions = self.exchange.fapiPrivateV2GetPositionRisk()
@@ -843,10 +986,10 @@ class OrderFlowScalperV18:
 
             if new_sl and new_sl > 0:
                 sl_p = float(self.exchange.price_to_precision(symbol, new_sl))
-                self.exchange.create_order(symbol, 'STOP_MARKET', close_side, qty, params={'stopPrice': sl_p, 'reduceOnly': True})
+                self.exchange.create_order(symbol, 'STOP_MARKET', close_side, qty, params={'stopPrice': sl_p, 'reduceOnly': True, 'workingType': 'MARK_PRICE'})
             if new_tp and new_tp > 0:
                 tp_p = float(self.exchange.price_to_precision(symbol, new_tp))
-                self.exchange.create_order(symbol, 'TAKE_PROFIT_MARKET', close_side, qty, params={'stopPrice': tp_p, 'reduceOnly': True})
+                self.exchange.create_order(symbol, 'LIMIT', close_side, qty, tp_p, params={'reduceOnly': True, 'timeInForce': 'GTC'})
             return {"status": "SUCCESS", "msg": f"Updated {symbol} TP/SL"}
         except Exception as e:
             return {"status": "ERROR", "msg": str(e)}
@@ -868,149 +1011,148 @@ class OrderFlowScalperV18:
         except Exception as e:
             return {"status": "ERROR", "msg": str(e)}
 
-    # ── Sim Position Manager (Breakeven Lock + Trailing Profit Extension) ──
-    def manage_sim_positions(self, symbol, current_price):
+    # ── Sim Position Manager (Conservative SL-First + Resting Maker Partial + Trail) ──
+    def manage_sim_positions(self, symbol, current_price, bar_high=None, bar_low=None):
         if symbol not in self.active_sim_positions:
             return
 
-        pos   = self.active_sim_positions[symbol]
-        side  = pos['side']
-        entry = float(pos['entry_price'])
-        tp    = float(pos['tp'])
-        sl    = float(pos['sl'])
+        pos     = self.active_sim_positions[symbol]
+        side    = pos['side']
+        is_buy  = (side == "BUY")
+        sgn     = 1.0 if is_buy else -1.0
+        entry   = float(pos['entry_price'])
+        tp      = float(pos['tp'])
+        sl      = float(pos['sl'])
         orig_sl = sl
 
+        eff_high = max(current_price, float(bar_high)) if bar_high is not None else current_price
+        eff_low  = min(current_price, float(bar_low))  if bar_low  is not None else current_price
+
         pos['current_price'] = current_price
-        pnl_pct_signed = ((current_price - entry) / entry) if side == "BUY" else ((entry - current_price) / entry)
+        pnl_pct_signed = sgn * (current_price - entry) / entry
         pos['unrealized_pnl'] = round((pos['qty'] * entry) * pnl_pct_signed, 4)
 
         trailing_enabled = self.config.get("trailing_stop_enabled", True)
-        trig_pct   = self.config.get("trailing_trigger_pct", 0.5) / 100.0
-        trail_dist = self.config.get("trailing_distance_pct", 0.25) / 100.0
-        be_trig    = self.config.get("breakeven_trigger_pct", 0.4) / 100.0
-        fee_pct    = self.config.get("round_trip_fee_pct", 0.08) / 100.0
+        trig_pct   = self.config.get("trailing_trigger_pct", 0.44) / 100.0
+        trail_dist = self.config.get("trailing_distance_pct", 0.18) / 100.0
+        be_trig    = self.config.get("breakeven_trigger_pct", 0.29) / 100.0
+        taker_rt_fee      = self.config.get("round_trip_fee_pct", 0.08) / 100.0
+        maker_exit_rt_fee = max(0.0005, taker_rt_fee - 0.0002)
 
-        if side == "BUY":
-            pos['peak_price'] = max(pos.get('peak_price', entry), current_price)
-            unrealized_gain = (current_price - entry) / entry
-            fee_shield_floor = entry * (1 + fee_pct + 0.0003)  # Stage 1 (+0.18% gain): lock Entry + 0.11% (covers 0.08% fee + 0.03% net)
-            min_profit_floor = entry * (1 + fee_pct + 0.0010)  # Stage 2 (+0.30% gain): lock Entry + 0.18% (+0.10% net profit)
+        # Step A — Conservative SL-First Check (Zero Sim Bias): check existing SL before applying new ratchets
+        sl_hit = (eff_low <= sl) if is_buy else (eff_high >= sl)
+        if sl_hit:
+            if self.is_live:
+                self.close_live_position(symbol)
+            raw_pnl = (pos['qty'] * entry) * (sgn * (sl - entry) / entry)
+            is_be_win = bool(pos.get("breakeven_locked")) and ((sl > entry) if is_buy else (sl < entry))
+            res_lbl = "WIN" if is_be_win else "LOSS"
+            rsn_lbl = "BREAKEVEN_LOCK" if is_be_win else "STOP_LOSS"
+            self._close_sim_trade(symbol, pos, sl, res_lbl, raw_pnl, rsn_lbl, is_maker_exit=False)
+            return
 
-            # Stage 1 Early Fee-Shield Lock at +0.18%
-            if unrealized_gain >= 0.0018 and not pos.get('fee_shield_locked'):
-                if fee_shield_floor > sl:
-                    pos['sl'] = fee_shield_floor
-                    sl = fee_shield_floor
-                    pos['fee_shield_locked'] = True
-                    pos['breakeven_locked'] = True
+        # Step B — Favorable Excursion & Resting Limit Partial Bank (+0.36%)
+        fav_price = eff_high if is_buy else eff_low
+        pos['peak_price'] = max(pos.get('peak_price', entry), fav_price) if is_buy else min(pos.get('peak_price', entry), fav_price)
+        favorable_gain = sgn * (fav_price - entry) / entry
 
-            # Stage 2 Golden Era Breakeven Lock (+0.30%)
-            if unrealized_gain >= be_trig and not pos.get('stage2_be_locked'):
-                if min_profit_floor > sl:
-                    pos['sl'] = min_profit_floor
-                    sl = min_profit_floor
-                    pos['stage2_be_locked'] = True
-                    pos['breakeven_locked'] = True
+        half_risk_sl     = entry * (1.0 - sgn * 0.0020)
+        min_profit_floor = entry * (1.0 + sgn * (taker_rt_fee + 0.0005))
 
-            # 2. Earlier Trailing Stop Activation (+0.32% with 0.12% tight trail to capture +0.20% to +0.35% scalps in cash!)
-            if trailing_enabled and unrealized_gain >= trig_pct:
-                pos['trailing_active'] = True
+        # Stage 1A Soft Risk-Halving at +0.19%
+        if favorable_gain >= 0.0019 and not pos.get('stage1_soft_shield'):
+            if (half_risk_sl > sl) if is_buy else (half_risk_sl < sl):
+                pos['sl'] = half_risk_sl
+                sl = half_risk_sl
+            pos['stage1_soft_shield'] = True
 
-            if pos.get('trailing_active'):
-                eff_trail = 0.0012 if pos.get('tight_trail') else trail_dist
-                trailing_stop_price = max(min_profit_floor, pos['peak_price'] * (1 - eff_trail))
-                if trailing_stop_price > sl:
-                    pos['sl'] = trailing_stop_price
-                    sl = trailing_stop_price
-                if current_price <= trailing_stop_price:
-                    if self.is_live:
-                        self.close_live_position(symbol)
-                    raw_pnl = (pos['qty'] * entry) * ((current_price - entry) / entry)
-                    self._close_sim_trade(symbol, pos, current_price, "WIN", raw_pnl, "TRAILING_STOP")
-                    return
-        else:
-            pos['peak_price'] = min(pos.get('peak_price', entry), current_price)
-            unrealized_gain = (entry - current_price) / entry
-            fee_shield_floor = entry * (1 - fee_pct - 0.0003)  # Stage 1 (+0.18% gain): lock Entry - 0.11% (covers 0.08% fee + 0.03% net)
-            min_profit_floor = entry * (1 - fee_pct - 0.0010)  # Stage 2 (+0.30% gain): lock Entry - 0.18% (+0.10% net profit)
+        # Stage 2 Profit Floor Lock (+0.29% gain -> Entry +/- 0.13%)
+        if favorable_gain >= be_trig and not pos.get('stage2_be_locked'):
+            if (min_profit_floor > sl) if is_buy else (min_profit_floor < sl):
+                pos['sl'] = min_profit_floor
+                sl = min_profit_floor
+            pos['stage2_be_locked'] = True
+            pos['breakeven_locked'] = True
 
-            if unrealized_gain >= 0.0018 and not pos.get('fee_shield_locked'):
-                if fee_shield_floor < sl:
-                    pos['sl'] = fee_shield_floor
-                    sl = fee_shield_floor
-                    pos['fee_shield_locked'] = True
-                    pos['breakeven_locked'] = True
+        # Resting Limit 50% Partial Profit Bank at +0.36% (0.06% Maker-exit round-trip fee) + Risk-Free Runner to +1.25%
+        if favorable_gain >= 0.0036 and not pos.get('partial_50_banked'):
+            partial_fill_p = entry * (1.0 + sgn * 0.0036)
+            half_qty       = pos['qty'] * 0.50
+            half_notional  = half_qty * entry
+            half_raw_pnl   = half_notional * 0.0036
+            half_fee_usd   = half_notional * maker_exit_rt_fee
+            half_net_pnl   = half_raw_pnl - half_fee_usd
+            self.capital         += half_net_pnl
+            self.session_pnl     += half_net_pnl
+            self.total_fees_paid += half_fee_usd
+            pos['qty']            = pos['qty'] - half_qty
+            pos['notional']       = round(pos['qty'] * entry, 2)
+            pos['partial_50_banked']  = True
+            pos['partial_banked_pnl'] = round(half_net_pnl, 4)
+            pos['partial_banked_fee'] = round(half_fee_usd, 4)
+            runner_floor = entry * (1.0 + sgn * (taker_rt_fee + 0.0008))
+            pos['sl'] = max(sl, runner_floor) if is_buy else min(sl, runner_floor)
+            sl = pos['sl']
+            runner_tp = entry * (1.0 + sgn * 0.0125)
+            pos['tp'] = max(tp, runner_tp) if is_buy else min(tp, runner_tp)
+            tp = pos['tp']
+            pos['breakeven_locked'] = True
+            pos['stage2_be_locked'] = True
+            print(f"💰 [50% PARTIAL BANKED] {symbol} ({side}) @ {partial_fill_p:.6g} -> Banked +${half_net_pnl:.3f} net cash (Maker Exit)! Remaining 50% riding risk-free to TP {pos['tp']:.6g}!")
+            self._save_pnl_state()
 
-            if unrealized_gain >= be_trig and not pos.get('stage2_be_locked'):
-                if min_profit_floor < sl:
-                    pos['sl'] = min_profit_floor
-                    sl = min_profit_floor
-                    pos['stage2_be_locked'] = True
-                    pos['breakeven_locked'] = True
+        # Stage 3 Trailing Stop Activation (+0.44% with 0.18% breathing trail)
+        if trailing_enabled and favorable_gain >= trig_pct:
+            pos['trailing_active'] = True
 
-            if trailing_enabled and unrealized_gain >= trig_pct:
-                pos['trailing_active'] = True
+        if pos.get('trailing_active'):
+            eff_trail = 0.0014 if pos.get('tight_trail') else trail_dist
+            trailing_stop_price = max(min_profit_floor, pos['peak_price'] * (1.0 - eff_trail)) if is_buy else min(min_profit_floor, pos['peak_price'] * (1.0 + eff_trail))
+            if (trailing_stop_price > sl) if is_buy else (trailing_stop_price < sl):
+                pos['sl'] = trailing_stop_price
+                sl = trailing_stop_price
+            trail_hit = (current_price <= trailing_stop_price) if is_buy else (current_price >= trailing_stop_price)
+            if trail_hit:
+                if self.is_live:
+                    self.close_live_position(symbol)
+                raw_pnl = (pos['qty'] * entry) * pnl_pct_signed
+                self._close_sim_trade(symbol, pos, current_price, "WIN", raw_pnl, "TRAILING_STOP", is_maker_exit=False)
+                return
 
-            if pos.get('trailing_active'):
-                eff_trail = 0.0012 if pos.get('tight_trail') else trail_dist
-                trailing_stop_price = min(min_profit_floor, pos['peak_price'] * (1 + eff_trail))
-                if trailing_stop_price < sl:
-                    pos['sl'] = trailing_stop_price
-                    sl = trailing_stop_price
-                if current_price >= trailing_stop_price:
-                    if self.is_live:
-                        self.close_live_position(symbol)
-                    raw_pnl = (pos['qty'] * entry) * ((entry - current_price) / entry)
-                    self._close_sim_trade(symbol, pos, current_price, "WIN", raw_pnl, "TRAILING_STOP")
-                    return
-
-        # Standard TP / SL Checks
+        # Resting Limit TAKE_PROFIT & Smart Timeout Checks
         result = None
         reason_label = None
-        if side == "BUY":
-            if current_price >= tp:
-                result = "WIN"
-                reason_label = "TAKE_PROFIT"
-            elif current_price <= sl:
-                result = "WIN" if pos.get("breakeven_locked") and current_price > entry else "LOSS"
-                reason_label = "BREAKEVEN_LOCK" if result == "WIN" else "STOP_LOSS"
-        else:
-            if current_price <= tp:
-                result = "WIN"
-                reason_label = "TAKE_PROFIT"
-            elif current_price >= sl:
-                result = "WIN" if pos.get("breakeven_locked") and current_price < entry else "LOSS"
-                reason_label = "BREAKEVEN_LOCK" if result == "WIN" else "STOP_LOSS"
+        exit_p = current_price
+        is_maker_exit = False
 
-        # Smart Timeout:
-        # 1. At 30 mins (1800s), if trade is in strong profit (> fee + 0.15%), activate tight 0.15% trail up to 60m.
-        # 2. If trade is hovering in the flat fee-scratch zone (-0.15% <= pnl <= +0.23%) at 30 mins, DO NOT market-dump and lock a guaranteed 0.08% fee loss!
-        #    Instead, tighten SL to -0.22% and extend timeout to 60 mins (3600s) so it has room to reach Breakeven Lock or TP.
+        tp_hit = (eff_high >= tp) if is_buy else (eff_low <= tp)
+        if tp_hit:
+            result = "WIN"
+            reason_label = "TAKE_PROFIT"
+            exit_p = tp
+            is_maker_exit = True
+
+        # Smart Timeout: extend flat fee-scratch zone to 60m with tighter -0.22% SL
         age_sec = time.time() - pos['time']
         if not result and age_sec > 1800:
-            if pnl_pct_signed > (fee_pct + 0.0015) and age_sec <= 3600:
+            if pnl_pct_signed > (taker_rt_fee + 0.0015) and age_sec <= 3600:
                 if not pos.get('tight_trail'):
                     pos['trailing_active'] = True
                     pos['breakeven_locked'] = True
                     pos['tight_trail'] = True
-            elif -0.0015 <= pnl_pct_signed <= (fee_pct + 0.0015) and age_sec <= 3600:
+            elif -0.0015 <= pnl_pct_signed <= (taker_rt_fee + 0.0015) and age_sec <= 3600:
                 if not pos.get('flat_extended'):
                     pos['flat_extended'] = True
-                    if side == "BUY":
-                        tight_sl = entry * (1 - 0.0022)
-                        if tight_sl > pos['sl']:
-                            pos['sl'] = tight_sl
-                    else:
-                        tight_sl = entry * (1 + 0.0022)
-                        if tight_sl < pos['sl']:
-                            pos['sl'] = tight_sl
+                    tight_sl = entry * (1.0 - sgn * 0.0022)
+                    if (tight_sl > pos['sl']) if is_buy else (tight_sl < pos['sl']):
+                        pos['sl'] = tight_sl
             else:
                 raw_pnl = (pos['qty'] * entry) * pnl_pct_signed
-                fee_usd = (pos['qty'] * entry) * fee_pct
+                fee_usd = (pos['qty'] * entry) * taker_rt_fee
                 result = "WIN" if (raw_pnl - fee_usd) > 0 else "LOSS"
                 reason_label = "TIMEOUT_30M"
 
-        # Safeguard #1: If in live_mode and our Breakeven Lock, Trailing Stop, or 30m Flat-Tightening moved the SL significantly (> 0.08%), push updated SL to Binance!
+        # Safeguard #1: Sync moved SL to Binance if live
         if self.is_live and not result and abs(pos['sl'] - orig_sl) / max(orig_sl, 1e-9) >= 0.0008:
             last_sync = pos.get('last_exchange_sl_sync', 0)
             if (time.time() - last_sync) >= 8.0:
@@ -1020,42 +1162,55 @@ class OrderFlowScalperV18:
         if result:
             if self.is_live:
                 self.close_live_position(symbol)
-            raw_pnl = (pos['qty'] * entry) * pnl_pct_signed
-            self._close_sim_trade(symbol, pos, current_price, result, raw_pnl, reason_label)
+            raw_pnl = (pos['qty'] * entry) * (sgn * (exit_p - entry) / entry)
+            self._close_sim_trade(symbol, pos, exit_p, result, raw_pnl, reason_label, is_maker_exit=is_maker_exit)
         else:
             self._save_active_positions()
 
-    def _close_sim_trade(self, symbol, pos, exit_price, result, raw_pnl, reason_label):
-        """Finalize closed trade, deduct real 0.08% Binance fee, update capital & AI learning."""
+    def _close_sim_trade(self, symbol, pos, exit_price, result, raw_pnl, reason_label, is_maker_exit=False):
+        """Finalize closed trade, deduct Maker/Taker round-trip fee, update capital & AI learning."""
         entry = float(pos['entry_price'])
         side  = pos['side']
         notional = float(pos['qty']) * entry
 
-        # Deduct realistic Binance Futures round-trip fee (0.08% of notional)
-        fee_pct = self.config.get("round_trip_fee_pct", 0.08) / 100.0
+        taker_rt_fee = self.config.get("round_trip_fee_pct", 0.08) / 100.0
+        fee_pct = max(0.0005, taker_rt_fee - 0.0002) if is_maker_exit else taker_rt_fee
         fee_usd = notional * fee_pct
-        net_pnl = raw_pnl - fee_usd
+        rem_net_pnl = raw_pnl - fee_usd
+
+        self.capital         += rem_net_pnl
+        self.session_pnl     += rem_net_pnl
+        self.total_fees_paid += fee_usd
+
+        # Include any 50% partial profit & fee already banked on this trade
+        partial_net = float(pos.get("partial_banked_pnl", 0.0))
+        partial_fee = float(pos.get("partial_banked_fee", fee_usd if pos.get("partial_50_banked") else 0.0))
+        net_pnl     = rem_net_pnl + partial_net
+        total_fee   = fee_usd + partial_fee
+        total_raw   = net_pnl + total_fee
 
         # Honest WIN/LOSS classification after fees!
         result = "WIN" if net_pnl > 0 else "LOSS"
-
-        self.capital         += net_pnl
-        self.session_pnl     += net_pnl
-        self.total_fees_paid += fee_usd
 
         if symbol not in self.symbol_stats:
             self.symbol_stats[symbol] = {"wins": 0, "losses": 0, "consecutive_losses": 0, "pnl": 0.0, "blacklisted_until": 0}
         stat = self.symbol_stats[symbol]
         stat["pnl"] += net_pnl
 
+        is_major = symbol in MAJOR_TIER_COINS
         if result == "WIN":
             self.session_wins += 1
             stat["wins"] += 1
             stat["consecutive_losses"] = 0
+            if pos.get("partial_50_banked"):
+                stat["blacklisted_until"] = time.time() + 2100
+                print(f"🛡️ [POST-WIN COOLDOWN] {symbol} resting 35m after banking +50% partial trend win (prevents chasing exhausted leg).")
             self.dynamic_params["vol_spike"] = max(
-                self.config.get("vol_spike_min", 1.8),
+                self.config.get("vol_spike_min", 2.15),
                 self.dynamic_params["vol_spike"] * 0.98
             )
+            if is_major:
+                self.dynamic_params["major_vol_spike"] = max(2.20, self.dynamic_params["major_vol_spike"] * 0.985)
             print(f"🏆 [SIM WIN-{reason_label}] {symbol} @ {exit_price:.6g} "
                   f"(Entry: {entry:.6g}) Net: +${net_pnl:.3f} (Fee: -${fee_usd:.3f})")
         else:
@@ -1067,10 +1222,12 @@ class OrderFlowScalperV18:
                 self.config.get("vol_spike_max", 5.0),
                 self.dynamic_params["vol_spike"] * 1.06
             )
+            if is_major:
+                self.dynamic_params["major_vol_spike"] = min(3.50, self.dynamic_params["major_vol_spike"] * 1.05)
             print(f"🩸 [SIM LOSS-{reason_label}] {symbol} @ {exit_price:.6g} "
                   f"(Entry: {entry:.6g}) Net: -${abs(net_pnl):.3f} (Fee: -${fee_usd:.3f})")
 
-        print(f"🧠 [AI LEARNING] Vol Threshold → {self.dynamic_params['vol_spike']:.2f}x")
+        print(f"🧠 [AI LEARNING] Vol Threshold → {self.dynamic_params['vol_spike']:.2f}x (Major: {self.dynamic_params['major_vol_spike']:.2f}x)")
         print(f"💰 [SIM WALLET]  ${self.capital:.2f} | WR: {self._win_rate():.0f}%\n")
 
         self.sim_history.append({
@@ -1079,9 +1236,9 @@ class OrderFlowScalperV18:
             "entry":     round(entry, 6),
             "exit":      round(exit_price, 6),
             "result":    result,
-            "reason":    reason_label,
-            "raw_pnl":   round(raw_pnl, 4),
-            "fee":       round(fee_usd, 4),
+            "reason":    reason_label + ("+50%BANK" if pos.get("partial_50_banked") else ""),
+            "raw_pnl":   round(total_raw, 4),
+            "fee":       round(total_fee, 4),
             "pnl":       round(net_pnl, 4),
             "timestamp": datetime.now().isoformat()
         })
