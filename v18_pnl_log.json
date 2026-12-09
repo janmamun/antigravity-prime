@@ -1,121 +1,13 @@
 {
-  "capital": 102.91539097811643,
+  "capital": 102.53368654009377,
   "initial_capital": 100,
-  "total_pnl": 2.9156,
-  "total_fees_paid": 5.9535,
-  "total_wins": 212,
-  "total_losses": 220,
-  "win_rate": 49.1,
-  "last_updated": "2026-12-07T18:35:43.374030",
+  "total_pnl": 2.5338,
+  "total_fees_paid": 6.2985,
+  "total_wins": 219,
+  "total_losses": 225,
+  "win_rate": 49.3,
+  "last_updated": "2026-12-08T21:00:40.859635",
   "trades": [
-    {
-      "symbol": "DOGE/USDT:USDT",
-      "side": "SELL",
-      "entry": 0.0873,
-      "exit": 0.0876,
-      "result": "LOSS",
-      "pnl": -0.2168,
-      "timestamp": "2026-08-28T12:12:26.920534"
-    },
-    {
-      "symbol": "ETH/USDT:USDT",
-      "side": "BUY",
-      "entry": 2479.9,
-      "exit": 2485.54,
-      "result": "WIN",
-      "pnl": 0.123,
-      "timestamp": "2026-08-28T12:40:37.103132"
-    },
-    {
-      "symbol": "GPS/USDT:USDT",
-      "side": "BUY",
-      "entry": 0.0095,
-      "exit": 0.0095,
-      "result": "LOSS",
-      "pnl": -0.2886,
-      "timestamp": "2026-08-28T12:53:10.352447"
-    },
-    {
-      "symbol": "WCT/USDT:USDT",
-      "side": "BUY",
-      "entry": 0.0382,
-      "exit": 0.0382,
-      "result": "WIN",
-      "pnl": 0.127,
-      "timestamp": "2026-08-28T12:56:51.015542"
-    },
-    {
-      "symbol": "DOGE/USDT:USDT",
-      "side": "BUY",
-      "entry": 0.0877,
-      "exit": 0.0875,
-      "result": "LOSS",
-      "pnl": -0.1167,
-      "timestamp": "2026-08-28T13:03:11.218694"
-    },
-    {
-      "symbol": "PAXG/USDT:USDT",
-      "side": "BUY",
-      "entry": 4574.44,
-      "exit": 4573.99,
-      "result": "LOSS",
-      "pnl": -0.0053,
-      "timestamp": "2026-08-28T13:28:44.627357"
-    },
-    {
-      "symbol": "ETH/USDT:USDT",
-      "side": "BUY",
-      "entry": 2488.74,
-      "exit": 2495.43,
-      "result": "WIN",
-      "pnl": 0.1445,
-      "timestamp": "2026-08-28T14:00:56.420475"
-    },
-    {
-      "symbol": "AXS/USDT:USDT",
-      "side": "BUY",
-      "entry": 0.9316,
-      "exit": 0.9272,
-      "result": "LOSS",
-      "pnl": -0.2542,
-      "timestamp": "2026-08-28T15:05:49.730404"
-    },
-    {
-      "symbol": "DOGE/USDT:USDT",
-      "side": "BUY",
-      "entry": 0.0881,
-      "exit": 0.0877,
-      "result": "LOSS",
-      "pnl": -0.2323,
-      "timestamp": "2026-08-28T15:07:03.971427"
-    },
-    {
-      "symbol": "ETH/USDT:USDT",
-      "side": "SELL",
-      "entry": 2495.3,
-      "exit": 2495.71,
-      "result": "LOSS",
-      "pnl": -0.0088,
-      "timestamp": "2026-08-28T15:38:01.159336"
-    },
-    {
-      "symbol": "INIT/USDT:USDT",
-      "side": "BUY",
-      "entry": 0.0544,
-      "exit": 0.0542,
-      "result": "LOSS",
-      "pnl": -0.2165,
-      "timestamp": "2026-08-28T16:50:44.444260"
-    },
-    {
-      "symbol": "SOL/USDT:USDT",
-      "side": "SELL",
-      "entry": 106.07,
-      "exit": 106.47,
-      "result": "LOSS",
-      "pnl": -0.202,
-      "timestamp": "2026-08-28T17:17:17.437456"
-    },
     {
       "symbol": "BNB/USDT:USDT",
       "side": "SELL",
@@ -3345,6 +3237,150 @@
       "fee": 0.0287,
       "pnl": 0.1183,
       "timestamp": "2026-12-07T18:35:43.374018"
+    },
+    {
+      "symbol": "WCT/USDT:USDT",
+      "side": "SELL",
+      "entry": 0.02452,
+      "exit": 0.024488,
+      "result": "WIN",
+      "reason": "BREAKEVEN_LOCK",
+      "raw_pnl": 0.0301,
+      "fee": 0.0185,
+      "pnl": 0.0116,
+      "timestamp": "2026-12-07T20:34:26.234786"
+    },
+    {
+      "symbol": "SUI/USDT:USDT",
+      "side": "SELL",
+      "entry": 0.5793,
+      "exit": 0.581733,
+      "result": "LOSS",
+      "reason": "STOP_LOSS",
+      "raw_pnl": -0.1729,
+      "fee": 0.0329,
+      "pnl": -0.2058,
+      "timestamp": "2026-12-07T20:41:39.169004"
+    },
+    {
+      "symbol": "WCT/USDT:USDT",
+      "side": "SELL",
+      "entry": 0.02445,
+      "exit": 0.024553,
+      "result": "LOSS",
+      "reason": "STOP_LOSS",
+      "raw_pnl": -0.0973,
+      "fee": 0.0185,
+      "pnl": -0.1158,
+      "timestamp": "2026-12-07T20:44:20.137479"
+    },
+    {
+      "symbol": "NEAR/USDT:USDT",
+      "side": "BUY",
+      "entry": 2.859,
+      "exit": 2.862717,
+      "result": "WIN",
+      "reason": "BREAKEVEN_LOCK",
+      "raw_pnl": 0.0534,
+      "fee": 0.0328,
+      "pnl": 0.0205,
+      "timestamp": "2026-12-07T23:10:27.088814"
+    },
+    {
+      "symbol": "NEAR/USDT:USDT",
+      "side": "BUY",
+      "entry": 2.916,
+      "exit": 2.920374,
+      "result": "WIN",
+      "reason": "BREAKEVEN_LOCK+50%BANK",
+      "raw_pnl": 0.1026,
+      "fee": 0.0287,
+      "pnl": 0.0739,
+      "timestamp": "2026-12-08T01:48:40.394449"
+    },
+    {
+      "symbol": "BTC/USDT:USDT",
+      "side": "SELL",
+      "entry": 47355.4,
+      "exit": 47284.3669,
+      "result": "WIN",
+      "reason": "BREAKEVEN_LOCK+50%BANK",
+      "raw_pnl": 0.1027,
+      "fee": 0.0287,
+      "pnl": 0.074,
+      "timestamp": "2026-12-08T03:21:42.096400"
+    },
+    {
+      "symbol": "ARB/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.10585,
+      "exit": 0.106009,
+      "result": "WIN",
+      "reason": "BREAKEVEN_LOCK+50%BANK",
+      "raw_pnl": 0.1027,
+      "fee": 0.0287,
+      "pnl": 0.074,
+      "timestamp": "2026-12-08T06:15:28.973306"
+    },
+    {
+      "symbol": "SUI/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.5954,
+      "exit": 0.592899,
+      "result": "LOSS",
+      "reason": "STOP_LOSS",
+      "raw_pnl": -0.1728,
+      "fee": 0.0329,
+      "pnl": -0.2057,
+      "timestamp": "2026-12-08T08:05:16.827922"
+    },
+    {
+      "symbol": "BTC/USDT:USDT",
+      "side": "BUY",
+      "entry": 47572.6,
+      "exit": 47486.5,
+      "result": "LOSS",
+      "reason": "TIMEOUT_30M",
+      "raw_pnl": -0.0743,
+      "fee": 0.0328,
+      "pnl": -0.1072,
+      "timestamp": "2026-12-08T10:09:51.732254"
+    },
+    {
+      "symbol": "ETH/USDT:USDT",
+      "side": "SELL",
+      "entry": 1438.83,
+      "exit": 1444.873086,
+      "result": "LOSS",
+      "reason": "STOP_LOSS",
+      "raw_pnl": -0.1723,
+      "fee": 0.0328,
+      "pnl": -0.2051,
+      "timestamp": "2026-12-08T13:51:42.081984"
+    },
+    {
+      "symbol": "BTC/USDT:USDT",
+      "side": "SELL",
+      "entry": 46555.2,
+      "exit": 46396.94872,
+      "result": "WIN",
+      "reason": "BREAKEVEN_LOCK+50%BANK",
+      "raw_pnl": 0.1413,
+      "fee": 0.0287,
+      "pnl": 0.1126,
+      "timestamp": "2026-12-08T19:00:47.593571"
+    },
+    {
+      "symbol": "SOL/USDT:USDT",
+      "side": "BUY",
+      "entry": 59.92,
+      "exit": 60.061356,
+      "result": "WIN",
+      "reason": "BREAKEVEN_LOCK+50%BANK",
+      "raw_pnl": 0.12,
+      "fee": 0.0287,
+      "pnl": 0.0913,
+      "timestamp": "2026-12-08T21:00:40.859603"
     }
   ]
 }

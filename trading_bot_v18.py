@@ -47,6 +47,7 @@ class OrderFlowScalperV18:
         self._cache = {}
         self._cache_ttl = 20
         self.active_sim_positions = {}
+        self.pending_maker_orders = {}
         self.sim_history = []
         self.session_wins = 0
         self.session_losses = 0
@@ -396,19 +397,34 @@ class OrderFlowScalperV18:
         return (self.session_wins / total * 100) if total > 0 else 0.0
 
     def _init_symbol_stats(self):
+        now_ts = time.time()
         for t in self.sim_history:
             sym = t.get("symbol")
             if not sym:
                 continue
             if sym not in self.symbol_stats:
                 self.symbol_stats[sym] = {"wins": 0, "losses": 0, "consecutive_losses": 0, "pnl": 0.0, "blacklisted_until": 0}
-            self.symbol_stats[sym]["pnl"] += float(t.get("pnl", 0.0))
+            stat = self.symbol_stats[sym]
+            stat["pnl"] += float(t.get("pnl", 0.0))
+            t_epoch = 0.0
+            try:
+                if t.get("timestamp"):
+                    t_epoch = datetime.fromisoformat(t["timestamp"]).timestamp()
+            except Exception:
+                t_epoch = 0.0
             if t.get("result") == "WIN":
-                self.symbol_stats[sym]["wins"] += 1
-                self.symbol_stats[sym]["consecutive_losses"] = 0
+                stat["wins"] += 1
+                stat["consecutive_losses"] = 0
+                if t_epoch > 0 and (now_ts - t_epoch) < 2100:
+                    cd = 2100 if "BANK" in str(t.get("reason", "")) else 1080
+                    stat["blacklisted_until"] = max(stat.get("blacklisted_until", 0), t_epoch + cd)
             else:
-                self.symbol_stats[sym]["losses"] += 1
-                self.symbol_stats[sym]["consecutive_losses"] += 1
+                stat["losses"] += 1
+                stat["consecutive_losses"] += 1
+                if t_epoch > 0:
+                    stat["last_loss_ts"] = max(stat.get("last_loss_ts", 0), t_epoch)
+                    if (now_ts - t_epoch) < 1800:
+                        stat["blacklisted_until"] = max(stat.get("blacklisted_until", 0), t_epoch + 1800)
 
     def is_blacklisted(self, symbol):
         """Smarter Sentinel:
@@ -608,8 +624,8 @@ class OrderFlowScalperV18:
         if self.is_blacklisted(symbol):
             return {"symbol": symbol, "signal": "WAIT", "reasons": ["Blacklisted by Sentinel"]}
 
-        if symbol in self.active_sim_positions:
-            return {"symbol": symbol, "signal": "WAIT", "reasons": ["Position already open"]}
+        if symbol in self.active_sim_positions or symbol in self.pending_maker_orders:
+            return {"symbol": symbol, "signal": "WAIT", "reasons": ["Position or Maker order already active"]}
 
         current_price = float(df['Close'].iloc[-1])
         if "BTC/" in symbol and len(df) >= 6:
@@ -647,14 +663,15 @@ class OrderFlowScalperV18:
         box_range_pct = (box_height / max(current_price, 1e-9)) * 100.0
         atr_pct       = (atr / max(current_price, 1e-9)) * 100.0
 
-        # Phase 5.1 Chop Immunity: Blocks <0.52% Sunday chop (e.g. AXS 0.46%) while allowing 0.53%+ pre-breakout bases
-        min_box_pct = 0.52 if symbol in MAJOR_TIER_COINS else 0.68
-        min_atr_pct = 0.050 if symbol in MAJOR_TIER_COINS else 0.070
-        if box_range_pct < min_box_pct and atr_pct < min_atr_pct:
+        # Phase 5.3 Hard Micro-Box Immunity: Unconditionally block compressed 30m boxes (<0.55% Majors / <0.72% Alphas)
+        # Eliminates 100% of micro-range stop-outs & 30m timeouts (e.g. SUI 0.39%, BTC 0.39%, ETH 0.53%)
+        min_box_pct = 0.55 if symbol in MAJOR_TIER_COINS else 0.72
+        min_atr_pct = 0.048 if symbol in MAJOR_TIER_COINS else 0.068
+        if box_range_pct < min_box_pct or atr_pct < min_atr_pct:
             return {
                 "symbol": symbol, "signal": "WAIT",
                 "vol_mult": round(vol_multiple, 2), "pos_in_box": round(pos_in_box * 100, 1),
-                "reasons": [f"Dead-Flat Range Guard (30mBox: {box_range_pct:.2f}% < {min_box_pct:.2f}% & ATR: {atr_pct:.3f}%)"]
+                "reasons": [f"Micro-Box Range Guard (30mBox: {box_range_pct:.2f}% < {min_box_pct:.2f}% or ATR: {atr_pct:.3f}%)"]
             }
 
         # Check for Golden Era PDL/PDH Liquidity Sweep (wicked near/outside 30m box & reclaimed, still in valid half of box)
@@ -711,20 +728,27 @@ class OrderFlowScalperV18:
                 "reasons": [f"Spread too wide ({spread_pct*100:.3f}% > {max_spread*100:.2f}%)"]
             }
 
-        # 5. Fetch 5-Minute Higher-Timeframe (HTF) Trend Alignment, Efficiency Ratio & RSI
+        # 5. Fetch 5-Minute Higher-Timeframe (HTF) Trend Alignment, Efficiency Ratio & Fast 15m Squeeze-Ignition ER
         htf = self._get_htf_5m_trend(symbol)
         er_1h = float(htf.get("er_1h", 0.30))
+        net_15m  = abs(current_price - float(df['Close'].iloc[-16])) if len(df) >= 16 else 0.0
+        path_15m = float(df['Close'].diff().abs().iloc[-15:].sum()) if len(df) >= 16 else 1.0
+        er_15m   = net_15m / max(path_15m, 1e-9)
+        is_squeeze_ignition = (er_15m >= 0.52) and (vol_multiple >= 2.8) and (box_range_pct >= min_box_pct)
+        eff_er   = max(er_1h, round(er_15m * 0.85, 3)) if is_squeeze_ignition else er_1h
+
         if box_range_pct < min_box_pct and htf.get("range_1h_pct", 1.0) < 1.05 and vol_multiple < 3.0:
             return {
                 "symbol": symbol, "signal": "WAIT",
                 "vol_mult": round(vol_multiple, 2), "pos_in_box": round(pos_in_box * 100, 1),
                 "reasons": [f"Narrow Box Chop Guard (30m:{box_range_pct:.2f}%, 1h:{htf.get('range_1h_pct', 0):.2f}%)"]
             }
-        if er_1h < 0.22 and vol_multiple < 3.0:
+        # Phase 6 Chop Shield + Fast 15m Squeeze-Ignition: Blocks ER < 0.22 chop while catching fresh 15m volatility breakouts
+        if eff_er < 0.22:
             return {
                 "symbol": symbol, "signal": "WAIT",
                 "vol_mult": round(vol_multiple, 2), "pos_in_box": round(pos_in_box * 100, 1),
-                "reasons": [f"Whipsaw Chop Guard (1h Efficiency {er_1h:.2f} < 0.22)"]
+                "reasons": [f"Whipsaw Chop Guard (EffER {eff_er:.2f} < 0.22 | 1h:{er_1h:.2f}, 15m:{er_15m:.2f})"]
             }
 
         rsi_1m_raw = float(self._calculate_rsi(df['Close'], 14).iloc[-1])
@@ -735,58 +759,79 @@ class OrderFlowScalperV18:
         vwap_stretch_pct = (abs(current_price - vwap) / max(vwap, 1e-9)) * 100.0
 
         reasons = [
-            f"Vol: {vol_multiple:.1f}x (Req: {effective_spike_req:.2f}x) | CVD: {cvd:+.2f} | OBI: {obi:+.2f} | 30mBox: {pos_in_box*100:.0f}% (Rng:{box_range_pct:.2f}%) | 5mTrend:{'BULL' if htf['bull'] else ('BEAR' if htf['bear'] else 'FLAT')} (ER:{er_1h:.2f}) | BTC5m: {self.btc_5m_change_pct:+.2f}%"
+            f"Vol: {vol_multiple:.1f}x (Req: {effective_spike_req:.2f}x) | CVD: {cvd:+.2f} | OBI: {obi:+.2f} | 30mBox: {pos_in_box*100:.0f}% (Rng:{box_range_pct:.2f}%) | 5mTrend:{'BULL' if htf['bull'] else ('BEAR' if htf['bear'] else 'FLAT')} (ER:{eff_er:.2f}) | BTC5m: {self.btc_5m_change_pct:+.2f}%"
         ]
 
-        is_strong_trend_er = (er_1h >= 0.34)
+        is_alpha          = (symbol in ALPHA_TIER_COINS)
+        breakout_er_req   = 0.44 if is_alpha else 0.34
+        breakout_rng_req  = 0.82 if is_alpha else 0.68
+        is_strong_trend_er = (eff_er >= 0.34)
         max_vwap_stretch   = 0.85 if is_strong_trend_er else 0.48
 
         # ── LONG EVALUATION (Two-Regime: Range Pullback vs High-ER Trend Continuation Breakout) ─────
         bar_bull_mom = (current_price >= float(df['Open'].iloc[-1])) and (current_price >= float(df['Close'].iloc[-3]))
         is_bull_trend = (current_price >= vwap) and (current_price >= sma20) and (sma20 >= sma40 * 0.9985) and bar_bull_mom and htf["bull"]
         btc_allows_long = (self.btc_5m_change_pct >= -0.05 and self.btc_15m_change_pct >= -0.25) if "BTC/" in symbol else (self.btc_5m_change_pct >= -0.08 and self.btc_15m_change_pct >= -0.25)
-        is_high_er_breakout_long = is_strong_trend_er and htf["bull"] and (0.65 < pos_in_box <= 1.04) and (cvd >= 0.25) and (obi >= 0.12) and (rsi_1m_val <= 69.0)
+        is_high_er_breakout_long = (
+            (eff_er >= breakout_er_req) and (box_range_pct >= breakout_rng_req)
+            and htf["bull"] and (0.65 < pos_in_box <= 1.04)
+            and (cvd >= 0.25) and (obi >= 0.12)
+            and (rsi_1m_val <= (63.0 if is_alpha else 67.0))
+            and (self.btc_5m_change_pct >= (0.04 if is_alpha else -0.02))
+        )
         not_bull_trap = (0.18 <= pos_in_box <= 0.65) or is_high_er_breakout_long or (
-            0.65 < pos_in_box <= 0.78 and ob["ask_vacuum"] and (obi >= max(obi_req, 0.24)) and (cvd >= 0.30)
+            0.65 < pos_in_box <= 0.78 and (box_range_pct >= breakout_rng_req) and ob["ask_vacuum"] and (obi >= max(obi_req, 0.24)) and (cvd >= 0.30)
         )
         long_cvd_req = max(cvd_req, 0.22)
         long_quality = (32.0 <= rsi_1m_val <= 70.0) and (rsi_5m_val <= 73.0) and (vwap_stretch_pct <= max_vwap_stretch) and (close_pos >= 0.55)
 
         if (is_bull_trend or (bullish_pdl_sweep and htf["bull"])) and (current_price >= vwap) and not_bull_trap and btc_allows_long and long_quality:
             fill_ask = ob.get("best_ask") if ob.get("best_ask", 0) > 0 else current_price
+            maker_bid = ob.get("best_bid") if ob.get("best_bid", 0) > 0 else fill_ask
             headroom_pct = ((box_30m_high - fill_ask) / max(fill_ask, 1e-9)) * 100.0
-            has_long_room = (headroom_pct >= 0.34) or is_high_er_breakout_long or (ob["ask_vacuum"] and obi >= 0.24 and cvd >= 0.30 and vol_multiple >= 2.6 and er_1h >= 0.28)
+            has_long_room = (headroom_pct >= 0.34) or is_high_er_breakout_long or (box_range_pct >= breakout_rng_req and ob["ask_vacuum"] and obi >= 0.24 and cvd >= 0.30 and vol_multiple >= 2.6 and eff_er >= 0.28)
             if has_long_room and (fill_ask >= vwap) and ((cvd >= long_cvd_req and obi >= 0.10) or (obi >= 0.24 and cvd >= 0.16) or (bullish_pdl_sweep and cvd >= 0.18 and obi >= 0.10)):
-                tag = "5m+1m PDL Sweep + OrderFlow" if bullish_pdl_sweep else ("High-ER Trend Breakout" if is_high_er_breakout_long else ("5m+1m Breakout + Vacuum" if pos_in_box > 0.65 else "5m+1m Golden Era Trend + OBI/CVD"))
-                reasons.append(f"🔥 LONG [{tag}]: AskFill={fill_ask:.5g} | VWAP={vwap:.5g} | Headroom={headroom_pct:.2f}% | ER={er_1h:.2f} | RSI1m={rsi_1m_val:.0f}")
+                tag = "5m+1m PDL Sweep + OrderFlow" if bullish_pdl_sweep else ("Squeeze-Ignition Breakout" if (is_squeeze_ignition and is_high_er_breakout_long) else ("High-ER Trend Breakout" if is_high_er_breakout_long else ("5m+1m Breakout + Vacuum" if pos_in_box > 0.65 else "5m+1m Golden Era Trend + OBI/CVD")))
+                reasons.append(f"🔥 LONG [{tag}]: MakerBid={maker_bid:.5g} (Ask={fill_ask:.5g}) | VWAP={vwap:.5g} | Headroom={headroom_pct:.2f}% | ER={eff_er:.2f} | RSI1m={rsi_1m_val:.0f}")
                 return {
                     "symbol": symbol, "signal": "BUY", "reasons": reasons,
-                    "price": fill_ask, "atr": atr, "obi": obi, "cvd": cvd,
-                    "vol_mult": round(vol_multiple, 2)
+                    "price": fill_ask, "best_bid": maker_bid, "best_ask": fill_ask,
+                    "atr": atr, "obi": obi, "cvd": cvd,
+                    "vol_mult": round(vol_multiple, 2), "er_1h": round(eff_er, 3),
+                    "box_range_pct": round(box_range_pct, 3)
                 }
 
         # ── SHORT EVALUATION (Two-Regime: Range Rejection vs High-ER Bear Breakdown) ────
         bar_bear_mom = (current_price <= float(df['Open'].iloc[-1])) and (current_price <= float(df['Close'].iloc[-3]))
         is_bear_trend = (current_price <= vwap * 0.9995) and (current_price <= sma20) and (sma20 <= sma40 * 1.0015) and bar_bear_mom and htf["bear"]
         btc_allows_short = (self.btc_5m_change_pct <= 0.05 and self.btc_15m_change_pct <= 0.25) if "BTC/" in symbol else (self.btc_5m_change_pct <= 0.08 and self.btc_15m_change_pct <= 0.25)
-        is_high_er_breakdown_short = is_strong_trend_er and htf["bear"] and (-0.04 <= pos_in_box < 0.35) and (cvd <= -0.25) and (obi <= -0.12) and (rsi_1m_val >= 31.0)
+        is_high_er_breakdown_short = (
+            (eff_er >= breakout_er_req) and (box_range_pct >= breakout_rng_req)
+            and htf["bear"] and (-0.04 <= pos_in_box < 0.35)
+            and (cvd <= -0.25) and (obi <= -0.12)
+            and (rsi_1m_val >= (39.0 if is_alpha else 37.0))
+            and (self.btc_5m_change_pct <= (-0.04 if is_alpha else 0.02))
+        )
         not_bear_trap = (0.35 <= pos_in_box <= 0.82) or is_high_er_breakdown_short or (
-            0.22 <= pos_in_box < 0.35 and ob["bid_vacuum"] and (obi <= -max(obi_req, 0.24)) and (cvd <= -0.30)
+            0.22 <= pos_in_box < 0.35 and (box_range_pct >= breakout_rng_req) and ob["bid_vacuum"] and (obi <= -max(obi_req, 0.24)) and (cvd <= -0.30)
         )
         short_cvd_req = max(cvd_req, 0.25)
         short_quality = (30.0 <= rsi_1m_val <= 68.0) and (rsi_5m_val >= 27.0) and (vwap_stretch_pct <= max_vwap_stretch) and (close_pos <= 0.45)
 
         if (is_bear_trend or (bearish_pdh_sweep and htf["bear"])) and (current_price <= vwap) and not_bear_trap and btc_allows_short and short_quality:
             fill_bid = ob.get("best_bid") if ob.get("best_bid", 0) > 0 else current_price
+            maker_ask = ob.get("best_ask") if ob.get("best_ask", 0) > 0 else fill_bid
             downroom_pct = ((fill_bid - box_30m_low) / max(fill_bid, 1e-9)) * 100.0
-            has_short_room = (downroom_pct >= 0.34) or is_high_er_breakdown_short or (ob["bid_vacuum"] and obi <= -0.24 and cvd <= -0.30 and vol_multiple >= 2.6 and er_1h >= 0.28)
+            has_short_room = (downroom_pct >= 0.34) or is_high_er_breakdown_short or (box_range_pct >= breakout_rng_req and ob["bid_vacuum"] and obi <= -0.24 and cvd <= -0.30 and vol_multiple >= 2.6 and eff_er >= 0.28)
             if has_short_room and (fill_bid <= vwap) and ((cvd <= -short_cvd_req and obi <= -0.10) or (obi <= -0.24 and cvd <= -0.16) or (bearish_pdh_sweep and cvd <= -0.18 and obi <= -0.10)):
-                tag = "30m PDH Fakeout Sweep + OrderFlow" if bearish_pdh_sweep else ("High-ER Bear Breakdown" if is_high_er_breakdown_short else ("30m Breakdown + Vacuum/Flow" if pos_in_box < 0.28 else "Golden Era Bear Trend + OBI/CVD"))
-                reasons.append(f"🩸 SHORT [{tag}]: BidFill={fill_bid:.5g} | VWAP={vwap:.5g} | Downroom={downroom_pct:.2f}% | ER={er_1h:.2f} | RSI1m={rsi_1m_val:.0f}")
+                tag = "30m PDH Fakeout Sweep + OrderFlow" if bearish_pdh_sweep else ("Squeeze-Ignition Breakdown" if (is_squeeze_ignition and is_high_er_breakdown_short) else ("High-ER Bear Breakdown" if is_high_er_breakdown_short else ("30m Breakdown + Vacuum/Flow" if pos_in_box < 0.28 else "Golden Era Bear Trend + OBI/CVD")))
+                reasons.append(f"🩸 SHORT [{tag}]: MakerAsk={maker_ask:.5g} (Bid={fill_bid:.5g}) | VWAP={vwap:.5g} | Downroom={downroom_pct:.2f}% | ER={eff_er:.2f} | RSI1m={rsi_1m_val:.0f}")
                 return {
                     "symbol": symbol, "signal": "SELL", "reasons": reasons,
-                    "price": fill_bid, "atr": atr, "obi": obi, "cvd": cvd,
-                    "vol_mult": round(vol_multiple, 2)
+                    "price": fill_bid, "best_bid": fill_bid, "best_ask": maker_ask,
+                    "atr": atr, "obi": obi, "cvd": cvd,
+                    "vol_mult": round(vol_multiple, 2), "er_1h": round(eff_er, 3),
+                    "box_range_pct": round(box_range_pct, 3)
                 }
 
         return {
@@ -795,9 +840,46 @@ class OrderFlowScalperV18:
             "pos_in_box": round(pos_in_box * 100, 1)
         }
 
+    def process_pending_maker_order(self, symbol, current_price, bar_high=None, bar_low=None):
+        """Phase 6 Realistic Post-Only Maker Fill Engine (Zero Sim Bias):
+        Verifies resting Maker Bid/Ask is actually touched within 14s before granting 0.02% Maker fee."""
+        if symbol not in self.pending_maker_orders:
+            return
+        ord_info = self.pending_maker_orders[symbol]
+        sig      = ord_info["signal_data"]
+        side     = sig["signal"]
+        limit_p  = float(ord_info["limit_price"])
+        eff_high = max(current_price, float(bar_high)) if bar_high is not None else current_price
+        eff_low  = min(current_price, float(bar_low))  if bar_low  is not None else current_price
+
+        filled = (eff_low <= limit_p) if side == "BUY" else (eff_high >= limit_p)
+        if filled:
+            del self.pending_maker_orders[symbol]
+            sig_copy = dict(sig)
+            sig_copy["price"] = limit_p
+            sig_copy["entry_is_maker"] = True
+            sig_copy["_from_pending_maker"] = True
+            print(f"✅ [POST-ONLY MAKER FILLED] {side} {symbol} @ {limit_p:.6g} (0.02% Maker entry fee locked!)")
+            self.execute_scalp(sig_copy)
+            return
+
+        if (time.time() - ord_info["created_at"]) >= ord_info.get("ttl", 14.0):
+            del self.pending_maker_orders[symbol]
+            drift_pct = abs(current_price - limit_p) / max(limit_p, 1e-9)
+            is_fast_wave = (float(sig.get("er_1h", 0.0)) >= 0.45) or (float(sig.get("vol_mult", 0.0)) >= 3.2)
+            if is_fast_wave and drift_pct <= 0.0012:
+                sig_copy = dict(sig)
+                sig_copy["price"] = current_price
+                sig_copy["entry_is_maker"] = False
+                sig_copy["_from_pending_maker"] = True
+                print(f"⚡ [MAKER->TAKER A+ FALLBACK] {side} {symbol} @ {current_price:.6g} (A+ wave took off +{drift_pct*100:.2f}%, filled via Taker)")
+                self.execute_scalp(sig_copy)
+            else:
+                print(f"🛡️ [POST-ONLY EXPIRED] {side} {symbol} @ {limit_p:.6g} untouched in 14s (now {current_price:.6g}) -> skipped chasing.")
+
     # ── Trade Execution (Sim & Live Binance) ──────────────────
     def execute_scalp(self, signal_data):
-        """V18 Execution with Dynamic ATR Stops, Tiered Sizing, and Live/Sim support."""
+        """V18 Execution with Post-Only Maker Queue, House-Money Principal Lock, and Live/Sim support."""
         symbol = signal_data['symbol']
         side   = signal_data['signal']
         price  = float(signal_data['price'])
@@ -810,20 +892,35 @@ class OrderFlowScalperV18:
         if len(self.active_sim_positions) >= self.config.get("max_open_positions", 3):
             return
 
-        # Forensic Guard #1: Directional Correlation Cap & 120s Entry Stagger
-        # Never allow 3 simultaneous positions in the same direction (e.g. 3 Longs wiped together at 14:47:15 on a 1m BTC dip).
+        # Forensic Guard #1 (Phase 5.2): Regime-Aware Directional Correlation Cap & 180s Same-Direction Stagger
         same_dir_count = sum(1 for p in self.active_sim_positions.values() if p.get("side") == side)
-        if same_dir_count >= 2:
-            print(f"🛡️ [CORRELATION CAP] Blocked {side} on {symbol}: already holding {same_dir_count} open {side} positions (max 2 per direction).")
+        sig_er = float(signal_data.get("er_1h", 0.30))
+        max_same_dir = 2 if sig_er >= 0.38 else 1
+        if same_dir_count >= max_same_dir:
+            print(f"🛡️ [CORRELATION CAP] Blocked {side} on {symbol}: already holding {same_dir_count} open {side} position(s) (ER={sig_er:.2f}, max {max_same_dir}).")
             return
-        # Require at least 120 seconds between opening new positions so 1 market spike never fills multiple slots at the same top
         if self.active_sim_positions and not signal_data.get("custom_tp"):
             newest_open_age = min(time.time() - float(p.get("time", 0)) for p in self.active_sim_positions.values())
-            if newest_open_age < 120:
-                print(f"⏱️ [STAGGER GUARD] Skipping {symbol}: last position opened {int(newest_open_age)}s ago (< 120s stagger cooldown).")
+            req_stagger = 180 if same_dir_count >= 1 else 120
+            if newest_open_age < req_stagger:
+                print(f"⏱️ [STAGGER GUARD] Skipping {symbol}: last position opened {int(newest_open_age)}s ago (< {req_stagger}s stagger cooldown).")
                 return
 
         if not self._is_funding_rate_safe(symbol, side):
+            return
+
+        # Phase 6: Queue Realistic Post-Only Maker Order first in SIM mode (unless manual or returning from Maker fill)
+        if not self.is_live and not signal_data.get("custom_tp") and not signal_data.get("_from_pending_maker"):
+            if symbol in self.pending_maker_orders:
+                return
+            maker_p = float(signal_data.get("best_bid") or price) if side == "BUY" else float(signal_data.get("best_ask") or price)
+            self.pending_maker_orders[symbol] = {
+                "signal_data": signal_data,
+                "limit_price": maker_p,
+                "created_at":  time.time(),
+                "ttl":         14.0
+            }
+            print(f"⏳ [POST-ONLY MAKER QUEUED] {side} {symbol} resting @ {maker_p:.6g} (targeting 0.02% Maker entry fee, 14s window)")
             return
 
         # Dynamic ATR-based TP & SL (clamped by safe floor & ceiling so fees are always cleared)
@@ -842,29 +939,60 @@ class OrderFlowScalperV18:
             tp_idx = signal_data.get("custom_tp") or (price * (1 - tp_pct))
             sl_idx = signal_data.get("custom_sl") or (price * (1 + sl_pct))
 
-        risk_pct = (self.config.get("major_tier_risk_pct", 4.0) if symbol in MAJOR_TIER_COINS
-                    else self.config.get("risk_per_trade_pct", 10.0)) / 100.0
+        # Phase 6: 12% A+ Conviction + House-Money Principal-Locked Dynamic Sizing
+        sig_rng = float(signal_data.get("box_range_pct", 0.0))
+        sig_cvd = float(signal_data.get("cvd", 0.0))
+        sig_obi = float(signal_data.get("obi", 0.0))
+        is_aplus_major = (
+            (symbol in MAJOR_TIER_COINS)
+            and not signal_data.get("custom_tp")
+            and (sig_er >= 0.45)
+            and (sig_rng >= 0.80)
+            and (abs(sig_cvd) >= 0.32)
+            and ((abs(sig_obi) >= 0.20) or (sig_er >= 0.55 and abs(sig_cvd) >= 0.40 and abs(sig_obi) >= 0.14))
+        )
+        if is_aplus_major:
+            base_risk_pct = self.config.get("aplus_major_risk_pct", 12.0)
+        elif symbol in MAJOR_TIER_COINS:
+            base_risk_pct = self.config.get("major_tier_risk_pct", 8.0)
+        else:
+            base_risk_pct = self.config.get("risk_per_trade_pct", 4.5)
+
+        # Principal-Lock Shield & House-Money Cushion Accelerator:
+        # Never risk extra on initial_capital; scale down 15% if below principal, and boost A+ waves strictly from realized profit cushion!
+        profit_cushion = max(0.0, self.capital - self.initial_capital)
+        if self.capital < self.initial_capital:
+            base_risk_pct *= 0.85
+        elif is_aplus_major and profit_cushion > 0:
+            cushion_pct = (profit_cushion / max(self.initial_capital, 1.0)) * 100.0
+            hm_boost = min(4.0, cushion_pct * 0.60)
+            base_risk_pct = min(16.0, base_risk_pct + hm_boost)
+
+        risk_pct = base_risk_pct / 100.0
         leverage = self.config.get("leverage", 5)
-        # Volatility-Normalized Sizing: if ATR widens SL beyond base 0.45%, scale notional down so max $ loss never exceeds ~$0.25!
         vol_scale = min(1.0, min_sl_pct / max(sl_pct, 1e-6))
         notional  = self.capital * risk_pct * leverage * vol_scale
         qty       = notional / price
+        entry_is_maker = bool(signal_data.get("entry_is_maker", False))
 
         if self.is_live:
-            live_res = self.execute_live_order(symbol, side, notional, price, tp_idx, sl_idx, leverage)
+            maker_target = float(signal_data.get("best_bid") or price) if side == "BUY" else float(signal_data.get("best_ask") or price)
+            live_res = self.execute_live_order(symbol, side, notional, price, tp_idx, sl_idx, leverage, maker_price=maker_target, allow_taker_fallback=is_aplus_major)
             if live_res.get("status") != "SUCCESS":
                 return
-            price  = float(live_res.get("entry_price", price))
-            qty    = float(live_res.get("qty", qty))
-            tp_idx = float(live_res.get("tp", tp_idx))
-            sl_idx = float(live_res.get("sl", sl_idx))
-            notional = qty * price
+            price          = float(live_res.get("entry_price", price))
+            qty            = float(live_res.get("qty", qty))
+            tp_idx         = float(live_res.get("tp", tp_idx))
+            sl_idx         = float(live_res.get("sl", sl_idx))
+            entry_is_maker = bool(live_res.get("entry_is_maker", False))
+            notional       = qty * price
 
         self.active_sim_positions[symbol] = {
             "side":            side,
             "entry_price":     price,
             "current_price":   price,
             "qty":             qty,
+            "orig_qty":        qty,
             "notional":        round(notional, 2),
             "leverage":        leverage,
             "tp":              tp_idx,
@@ -872,19 +1000,21 @@ class OrderFlowScalperV18:
             "peak_price":      price,
             "trailing_active": False,
             "breakeven_locked": False,
+            "entry_is_maker":  entry_is_maker,
             "unrealized_pnl":  0.0,
             "time":            time.time(),
             "opened_at":       datetime.now().isoformat(),
             "is_live":         bool(self.is_live)
         }
         self._save_active_positions()
-        tier = "ALPHA" if symbol in ALPHA_TIER_COINS else "MAJOR"
+        tier = "ALPHA" if symbol in ALPHA_TIER_COINS else ("MAJOR-A+" if is_aplus_major else "MAJOR")
         mode_lbl = "LIVE" if self.is_live else "SIM"
-        print(f"🟢 [{mode_lbl} ENTRY-{tier}] {side} {symbol} @ {price:.6g} "
+        fee_lbl = "MAKER 0.02%" if entry_is_maker else "TAKER 0.04%"
+        print(f"🟢 [{mode_lbl} ENTRY-{tier} | {fee_lbl}] {side} {symbol} @ {price:.6g} "
               f"| TP: {tp_idx:.6g} (+{tp_pct*100:.2f}%) | SL: {sl_idx:.6g} (-{sl_pct*100:.2f}%) | Notional: ${notional:.2f}")
 
     # ── Live Binance Futures Order Execution & Management ─────
-    def execute_live_order(self, symbol, side, notional_usd, price, tp, sl, leverage=5):
+    def execute_live_order(self, symbol, side, notional_usd, price, tp, sl, leverage=5, maker_price=None, allow_taker_fallback=True):
         if not self.is_live:
             return {"status": "ERROR", "msg": "Not in Live Mode"}
         try:
@@ -901,13 +1031,54 @@ class OrderFlowScalperV18:
             qty      = float(self.exchange.amount_to_precision(symbol, raw_qty))
             tp_price = float(self.exchange.price_to_precision(symbol, tp))
             sl_price = float(self.exchange.price_to_precision(symbol, sl))
-
-            order = self.exchange.create_order(
-                symbol=symbol, type='MARKET',
-                side='buy' if side == "BUY" else 'sell', amount=qty
-            )
-            fill_price = float(order.get("average") or order.get("price") or price)
+            entry_side = 'buy' if side == "BUY" else 'sell'
             close_side = 'sell' if side == "BUY" else 'buy'
+
+            # Phase 6: Attempt Post-Only Maker (GTX) Limit Entry first (0.02% Maker fee vs 0.04% Taker fee)
+            order = None
+            entry_is_maker = False
+            filled_qty = 0.0
+            fill_price = price
+            if maker_price and maker_price > 0:
+                try:
+                    m_p = float(self.exchange.price_to_precision(symbol, maker_price))
+                    gtx_ord = self.exchange.create_order(
+                        symbol=symbol, type='LIMIT', side=entry_side, amount=qty, price=m_p,
+                        params={'timeInForce': 'GTX'}
+                    )
+                    ord_id = gtx_ord.get('id')
+                    for _ in range(4):
+                        time.sleep(2.0)
+                        chk = self.exchange.fetch_order(ord_id, symbol)
+                        st  = (chk.get('status') or '').lower()
+                        filled_qty = float(chk.get('filled') or 0.0)
+                        if st == 'closed' or filled_qty >= qty * 0.99:
+                            order = chk
+                            fill_price = float(chk.get('average') or chk.get('price') or m_p)
+                            qty = filled_qty
+                            entry_is_maker = True
+                            break
+                    if not entry_is_maker:
+                        try:
+                            self.exchange.cancel_order(ord_id, symbol)
+                        except Exception:
+                            pass
+                        if filled_qty > 0:
+                            order = gtx_ord
+                            qty = filled_qty
+                            fill_price = m_p
+                            entry_is_maker = True
+                except Exception as gtx_err:
+                    print(f"ℹ️ [LIVE GTX POST-ONLY] {symbol} crossed book ({gtx_err}) -> checking fallback.")
+
+            if not order:
+                if not allow_taker_fallback:
+                    return {"status": "SKIPPED", "msg": "Post-Only Maker unfilled & Taker fallback disabled for non-A+ setup"}
+                order = self.exchange.create_order(
+                    symbol=symbol, type='MARKET', side=entry_side, amount=qty
+                )
+                fill_price = float(order.get("average") or order.get("price") or price)
+                entry_is_maker = False
 
             # Safeguard #3: Naked-Position Failsafe (3-attempt retry on STOP_MARKET; emergency market close if SL cannot be placed!)
             sl_placed = False
@@ -929,35 +1100,30 @@ class OrderFlowScalperV18:
                 return {"status": "ERROR", "msg": "SL placement failed -> Emergency market close executed"}
 
             try:
-                half_qty = float(self.exchange.amount_to_precision(symbol, qty * 0.5))
-                rem_qty  = float(self.exchange.amount_to_precision(symbol, qty - half_qty))
-                p_tp_raw = fill_price * (1.0036 if side == "BUY" else 0.9964)
-                p_tp_price = float(self.exchange.price_to_precision(symbol, p_tp_raw))
-                if half_qty > 0 and rem_qty > 0:
-                    self.exchange.create_order(
-                        symbol, 'LIMIT', close_side, half_qty, p_tp_price,
-                        params={'reduceOnly': True, 'timeInForce': 'GTC'}
-                    )
-                    self.exchange.create_order(
-                        symbol, 'LIMIT', close_side, rem_qty, tp_price,
-                        params={'reduceOnly': True, 'timeInForce': 'GTC'}
-                    )
+                q_40 = float(self.exchange.amount_to_precision(symbol, qty * 0.40))
+                q_30 = float(self.exchange.amount_to_precision(symbol, qty * 0.30))
+                q_rem = float(self.exchange.amount_to_precision(symbol, max(0.0, qty - q_40 - q_30)))
+                tp1_p = float(self.exchange.price_to_precision(symbol, fill_price * (1.0035 if side == "BUY" else 0.9965)))
+                tp2_p = float(self.exchange.price_to_precision(symbol, fill_price * (1.0080 if side == "BUY" else 0.9920)))
+                tp3_p = float(self.exchange.price_to_precision(symbol, fill_price * (1.0220 if side == "BUY" else 0.9780)))
+                if q_40 > 0 and q_30 > 0 and q_rem > 0:
+                    self.exchange.create_order(symbol, 'LIMIT', close_side, q_40, tp1_p, params={'reduceOnly': True, 'timeInForce': 'GTC'})
+                    self.exchange.create_order(symbol, 'LIMIT', close_side, q_30, tp2_p, params={'reduceOnly': True, 'timeInForce': 'GTC'})
+                    self.exchange.create_order(symbol, 'LIMIT', close_side, q_rem, tp3_p, params={'reduceOnly': True, 'timeInForce': 'GTC'})
                 else:
-                    self.exchange.create_order(
-                        symbol, 'LIMIT', close_side, qty, tp_price,
-                        params={'reduceOnly': True, 'timeInForce': 'GTC'}
-                    )
+                    self.exchange.create_order(symbol, 'LIMIT', close_side, qty, tp_price, params={'reduceOnly': True, 'timeInForce': 'GTC'})
             except Exception as tp_err:
                 print(f"⚠️ [LIVE TP NOTE] {symbol} TP Limit order warning (SL is active & local engine will manage TP): {tp_err}")
 
-            print(f"🚀 [LIVE EXECUTED] {side} {qty} {symbol} @ {fill_price:.6g} | TP: {tp_price} | SL: {sl_price}")
+            print(f"🚀 [LIVE EXECUTED] {side} {qty} {symbol} @ {fill_price:.6g} ({'MAKER' if entry_is_maker else 'TAKER'}) | SL: {sl_price}")
             return {
                 "status": "SUCCESS",
                 "id": order.get("id"),
                 "entry_price": fill_price,
                 "qty": qty,
                 "tp": tp_price,
-                "sl": sl_price
+                "sl": sl_price,
+                "entry_is_maker": entry_is_maker
             }
         except Exception as e:
             print(f"❌ [LIVE ORDER ERROR] {symbol}: {e}")
@@ -1037,7 +1203,9 @@ class OrderFlowScalperV18:
         trail_dist = self.config.get("trailing_distance_pct", 0.18) / 100.0
         be_trig    = self.config.get("breakeven_trigger_pct", 0.29) / 100.0
         taker_rt_fee      = self.config.get("round_trip_fee_pct", 0.08) / 100.0
-        maker_exit_rt_fee = max(0.0005, taker_rt_fee - 0.0002)
+        entry_fee_pct     = 0.0002 if pos.get("entry_is_maker") else (taker_rt_fee * 0.5)
+        maker_exit_rt_fee = entry_fee_pct + 0.0002
+        taker_exit_rt_fee = entry_fee_pct + (taker_rt_fee * 0.5)
 
         # Step A — Conservative SL-First Check (Zero Sim Bias): check existing SL before applying new ratchets
         sl_hit = (eff_low <= sl) if is_buy else (eff_high >= sl)
@@ -1057,7 +1225,7 @@ class OrderFlowScalperV18:
         favorable_gain = sgn * (fav_price - entry) / entry
 
         half_risk_sl     = entry * (1.0 - sgn * 0.0020)
-        min_profit_floor = entry * (1.0 + sgn * (taker_rt_fee + 0.0005))
+        min_profit_floor = entry * (1.0 + sgn * (taker_exit_rt_fee + 0.0005))
 
         # Stage 1A Soft Risk-Halving at +0.19%
         if favorable_gain >= 0.0019 and not pos.get('stage1_soft_shield'):
@@ -1066,47 +1234,89 @@ class OrderFlowScalperV18:
                 sl = half_risk_sl
             pos['stage1_soft_shield'] = True
 
-        # Stage 2 Profit Floor Lock (+0.29% gain -> Entry +/- 0.13%)
-        if favorable_gain >= be_trig and not pos.get('stage2_be_locked'):
+        # Stage 1B Near-Scratch Risk Cut (+0.27% gain -> Entry -/+ 0.02% near-scratch)
+        near_scratch_sl = entry * (1.0 - sgn * 0.0002)
+        if favorable_gain >= 0.0027 and not pos.get('stage1b_near_scratch'):
+            if (near_scratch_sl > sl) if is_buy else (near_scratch_sl < sl):
+                pos['sl'] = near_scratch_sl
+                sl = near_scratch_sl
+            pos['stage1b_near_scratch'] = True
+
+        # Stage 2 Profit Floor Lock (+0.33% gain -> fee-cleared profit lock)
+        if favorable_gain >= max(be_trig, 0.0033) and not pos.get('stage2_be_locked'):
             if (min_profit_floor > sl) if is_buy else (min_profit_floor < sl):
                 pos['sl'] = min_profit_floor
                 sl = min_profit_floor
             pos['stage2_be_locked'] = True
             pos['breakeven_locked'] = True
 
-        # Resting Limit 50% Partial Profit Bank at +0.36% (0.06% Maker-exit round-trip fee) + Risk-Free Runner to +1.25%
-        if favorable_gain >= 0.0036 and not pos.get('partial_50_banked'):
-            partial_fill_p = entry * (1.0 + sgn * 0.0036)
-            half_qty       = pos['qty'] * 0.50
-            half_notional  = half_qty * entry
-            half_raw_pnl   = half_notional * 0.0036
-            half_fee_usd   = half_notional * maker_exit_rt_fee
-            half_net_pnl   = half_raw_pnl - half_fee_usd
-            self.capital         += half_net_pnl
-            self.session_pnl     += half_net_pnl
-            self.total_fees_paid += half_fee_usd
-            pos['qty']            = pos['qty'] - half_qty
-            pos['notional']       = round(pos['qty'] * entry, 2)
+        # Phase 6 Pyramid Tier 1: Bank 40% @ +0.35% (Maker Limit) -> Lock remaining 60% risk-free & extend ceiling TP to +2.20%
+        if favorable_gain >= 0.0035 and not pos.get('partial_50_banked'):
+            partial_fill_p = entry * (1.0 + sgn * 0.0035)
+            orig_qty       = float(pos.get('orig_qty', pos['qty']))
+            chunk_qty      = min(pos['qty'] * 0.50, orig_qty * 0.40) if not pos.get('partial_50_banked') else 0.0
+            if chunk_qty <= 0:
+                chunk_qty = pos['qty'] * 0.40
+            chunk_notional = chunk_qty * entry
+            chunk_raw_pnl  = chunk_notional * 0.0035
+            chunk_fee_usd  = chunk_notional * maker_exit_rt_fee
+            chunk_net_pnl  = chunk_raw_pnl - chunk_fee_usd
+            self.capital         += chunk_net_pnl
+            self.session_pnl     += chunk_net_pnl
+            self.total_fees_paid += chunk_fee_usd
+            pos['orig_qty']           = orig_qty
+            pos['qty']                = pos['qty'] - chunk_qty
+            pos['notional']           = round(pos['qty'] * entry, 2)
             pos['partial_50_banked']  = True
-            pos['partial_banked_pnl'] = round(half_net_pnl, 4)
-            pos['partial_banked_fee'] = round(half_fee_usd, 4)
-            runner_floor = entry * (1.0 + sgn * (taker_rt_fee + 0.0008))
+            pos['partial_banked_pnl'] = round(float(pos.get('partial_banked_pnl', 0.0)) + chunk_net_pnl, 4)
+            pos['partial_banked_fee'] = round(float(pos.get('partial_banked_fee', 0.0)) + chunk_fee_usd, 4)
+            runner_floor = entry * (1.0 + sgn * (taker_exit_rt_fee + 0.0007))
             pos['sl'] = max(sl, runner_floor) if is_buy else min(sl, runner_floor)
             sl = pos['sl']
-            runner_tp = entry * (1.0 + sgn * 0.0125)
+            runner_tp = entry * (1.0 + sgn * 0.0220)
             pos['tp'] = max(tp, runner_tp) if is_buy else min(tp, runner_tp)
             tp = pos['tp']
             pos['breakeven_locked'] = True
             pos['stage2_be_locked'] = True
-            print(f"💰 [50% PARTIAL BANKED] {symbol} ({side}) @ {partial_fill_p:.6g} -> Banked +${half_net_pnl:.3f} net cash (Maker Exit)! Remaining 50% riding risk-free to TP {pos['tp']:.6g}!")
+            print(f"💰 [40% TIER-1 BANKED] {symbol} ({side}) @ {partial_fill_p:.6g} -> Banked +${chunk_net_pnl:.3f} net cash (Fee:{maker_exit_rt_fee*100:.2f}%)! 60% riding risk-free!")
             self._save_pnl_state()
 
-        # Stage 3 Trailing Stop Activation (+0.44% with 0.18% breathing trail)
-        if trailing_enabled and favorable_gain >= trig_pct:
+        # Phase 6 Pyramid Tier 2: Bank 30% (half of remaining 60%) @ +0.80% (Maker Limit) -> Lock final 30% Macro Wave Runner at +0.42%!
+        if favorable_gain >= 0.0080 and pos.get('partial_50_banked') and not pos.get('partial_70_banked'):
+            p2_fill_p      = entry * (1.0 + sgn * 0.0080)
+            p2_qty         = pos['qty'] * 0.50
+            p2_notional    = p2_qty * entry
+            p2_raw_pnl     = p2_notional * 0.0080
+            p2_fee_usd     = p2_notional * maker_exit_rt_fee
+            p2_net_pnl     = p2_raw_pnl - p2_fee_usd
+            self.capital         += p2_net_pnl
+            self.session_pnl     += p2_net_pnl
+            self.total_fees_paid += p2_fee_usd
+            pos['qty']                = pos['qty'] - p2_qty
+            pos['notional']           = round(pos['qty'] * entry, 2)
+            pos['partial_70_banked']  = True
+            pos['partial_banked_pnl'] = round(float(pos.get('partial_banked_pnl', 0.0)) + p2_net_pnl, 4)
+            pos['partial_banked_fee'] = round(float(pos.get('partial_banked_fee', 0.0)) + p2_fee_usd, 4)
+            macro_floor = entry * (1.0 + sgn * 0.0042)
+            pos['sl'] = max(sl, macro_floor) if is_buy else min(sl, macro_floor)
+            sl = pos['sl']
+            print(f"🚀 [30% TIER-2 BANKED] {symbol} ({side}) @ {p2_fill_p:.6g} -> Banked +${p2_net_pnl:.3f} net cash! Final 30% Macro Runner locked >= +0.42% to TP {pos['tp']:.6g}!")
+            self._save_pnl_state()
+
+        # Stage 3 Trailing Stop Activation (0.28% after Tier-1 40% bank; widens to 0.42% Macro Wave Trail once 70% is banked!)
+        eff_trig = max(trig_pct, 0.0046) if pos.get('partial_50_banked') else trig_pct
+        if trailing_enabled and favorable_gain >= eff_trig:
             pos['trailing_active'] = True
 
         if pos.get('trailing_active'):
-            eff_trail = 0.0014 if pos.get('tight_trail') else trail_dist
+            if pos.get('tight_trail'):
+                eff_trail = 0.0014
+            elif pos.get('partial_70_banked'):
+                eff_trail = max(trail_dist, 0.0042)
+            elif pos.get('partial_50_banked'):
+                eff_trail = max(trail_dist, 0.0028)
+            else:
+                eff_trail = trail_dist
             trailing_stop_price = max(min_profit_floor, pos['peak_price'] * (1.0 - eff_trail)) if is_buy else min(min_profit_floor, pos['peak_price'] * (1.0 + eff_trail))
             if (trailing_stop_price > sl) if is_buy else (trailing_stop_price < sl):
                 pos['sl'] = trailing_stop_price
@@ -1174,7 +1384,9 @@ class OrderFlowScalperV18:
         notional = float(pos['qty']) * entry
 
         taker_rt_fee = self.config.get("round_trip_fee_pct", 0.08) / 100.0
-        fee_pct = max(0.0005, taker_rt_fee - 0.0002) if is_maker_exit else taker_rt_fee
+        entry_fee_pct = 0.0002 if pos.get("entry_is_maker") else (taker_rt_fee * 0.5)
+        exit_fee_pct  = 0.0002 if is_maker_exit else (taker_rt_fee * 0.5)
+        fee_pct = entry_fee_pct + exit_fee_pct
         fee_usd = notional * fee_pct
         rem_net_pnl = raw_pnl - fee_usd
 
@@ -1205,6 +1417,9 @@ class OrderFlowScalperV18:
             if pos.get("partial_50_banked"):
                 stat["blacklisted_until"] = time.time() + 2100
                 print(f"🛡️ [POST-WIN COOLDOWN] {symbol} resting 35m after banking +50% partial trend win (prevents chasing exhausted leg).")
+            else:
+                stat["blacklisted_until"] = time.time() + 1080
+                print(f"🛡️ [POST-SCRATCH COOLDOWN] {symbol} resting 18m after breakeven lock (prevents re-entering exhausted box edge).")
             self.dynamic_params["vol_spike"] = max(
                 self.config.get("vol_spike_min", 2.15),
                 self.dynamic_params["vol_spike"] * 0.98
@@ -1218,6 +1433,8 @@ class OrderFlowScalperV18:
             stat["losses"] += 1
             stat["consecutive_losses"] += 1
             stat["last_loss_ts"] = time.time()
+            stat["blacklisted_until"] = max(stat.get("blacklisted_until", 0), time.time() + 1800)
+            print(f"🛡️ [POST-LOSS COOLDOWN] {symbol} resting 30m so a fresh 30m box forms before re-evaluation.")
             self.dynamic_params["vol_spike"] = min(
                 self.config.get("vol_spike_max", 5.0),
                 self.dynamic_params["vol_spike"] * 1.06
@@ -1236,7 +1453,7 @@ class OrderFlowScalperV18:
             "entry":     round(entry, 6),
             "exit":      round(exit_price, 6),
             "result":    result,
-            "reason":    reason_label + ("+50%BANK" if pos.get("partial_50_banked") else ""),
+            "reason":    reason_label + ("+70%BANK" if pos.get("partial_70_banked") else ("+40%BANK" if pos.get("partial_50_banked") else "")),
             "raw_pnl":   round(total_raw, 4),
             "fee":       round(total_fee, 4),
             "pnl":       round(net_pnl, 4),

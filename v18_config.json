@@ -1,6 +1,7 @@
 {
     "risk_per_trade_pct": 4.5,
     "major_tier_risk_pct": 8.0,
+    "aplus_major_risk_pct": 12.0,
     "max_open_positions": 3,
     "leverage": 5,
     "vol_spike_multiplier": 2.2,

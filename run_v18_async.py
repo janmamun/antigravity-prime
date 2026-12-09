@@ -33,19 +33,26 @@ async def scan_symbol(bot, symbol, latest_prices, sem):
             current_price = float(df['Close'].iloc[-1])
             latest_prices[symbol] = current_price
 
+            # Phase 6: Check any resting Post-Only Maker limit order first (zero sim bias!)
+            last_bar_open_ts = df['Timestamp'].iloc[-1].timestamp()
+            if symbol in bot.pending_maker_orders:
+                p_ord_ts = float(bot.pending_maker_orders[symbol].get("created_at", 0))
+                p_bh = float(df['High'].iloc[-1]) if last_bar_open_ts >= p_ord_ts else None
+                p_bl = float(df['Low'].iloc[-1]) if last_bar_open_ts >= p_ord_ts else None
+                bot.process_pending_maker_order(symbol, current_price, bar_high=p_bh, bar_low=p_bl)
+
             # High-speed Conservative SL-First + Intra-Bar High/Low Wick Management
             bar_h, bar_l = None, None
             if symbol in bot.active_sim_positions:
                 pos_open_ts = float(bot.active_sim_positions[symbol].get("time", 0))
-                last_bar_open_ts = df['Timestamp'].iloc[-1].timestamp()
                 if last_bar_open_ts >= pos_open_ts:
                     bar_h = float(df['High'].iloc[-1])
                     bar_l = float(df['Low'].iloc[-1])
             bot.manage_sim_positions(symbol, current_price, bar_high=bar_h, bar_low=bar_l)
 
-            # Skip heavy orderbook/trades API calls if max open positions are already full
+            # Skip heavy orderbook/trades API calls if max open positions are already full or Maker order pending
             max_pos = bot.config.get("max_open_positions", 3)
-            if len(bot.active_sim_positions) >= max_pos or symbol in bot.active_sim_positions:
+            if (len(bot.active_sim_positions) + len(bot.pending_maker_orders)) >= max_pos or symbol in bot.active_sim_positions or symbol in bot.pending_maker_orders:
                 return {"symbol": symbol, "signal": "WAIT", "vol_mult": 0.0, "pos_in_box": 50.0}
 
             # Analyze for new Golden Era + Order Flow signal
@@ -137,10 +144,10 @@ async def main():
                 if not res or isinstance(res, Exception):
                     continue
                 if res.get('signal') in ['BUY', 'SELL']:
-                    if len(bot.active_sim_positions) >= bot.config.get("max_open_positions", 3):
+                    if (len(bot.active_sim_positions) + len(bot.pending_maker_orders)) >= bot.config.get("max_open_positions", 3):
                         break
                     sym = res.get('symbol')
-                    if sym in bot.active_sim_positions:
+                    if sym in bot.active_sim_positions or sym in bot.pending_maker_orders:
                         continue
                     print(f"\n🚨 [V18 GOLDEN STRIKE] {res['signal']} Signal on {sym}")
                     for r in res.get('reasons', []):

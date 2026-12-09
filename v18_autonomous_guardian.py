@@ -12,8 +12,12 @@ PNL_FILE        = os.path.join(WORKSPACE, "v18_pnl_log.json")
 POSITIONS_FILE  = os.path.join(WORKSPACE, "v18_active_positions.json")
 COMMANDS_FILE   = os.path.join(WORKSPACE, "v18_commands.json")
 CONFIG_FILE     = os.path.join(WORKSPACE, "v18_config.json")
+MILESTONE_FILE  = os.path.join(WORKSPACE, "v18_milestone_state.json")
 LOG_FILE        = os.path.join(WORKSPACE, "v18_fresh.log")
 GUARDIAN_LOG    = os.path.join(WORKSPACE, "v18_guardian.log")
+
+PHASE5_START_TS  = "2026-12-06T23:52:56"
+PHASE52_PATCH_TS = "2026-12-07T23:55:00"
 
 load_dotenv(os.path.join(WORKSPACE, ".env"))
 
@@ -65,7 +69,8 @@ class SovereignAutonomousGuardianV18:
     def __init__(self):
         self.tg_active = bool(TELEGRAM_TOKEN and TELEGRAM_CHAT_ID)
         self.last_update_id = 0
-        self.last_known_trade_count = len(load_json_safe(PNL_FILE, {}).get("trades", []))
+        init_trades = load_json_safe(PNL_FILE, {}).get("trades", [])
+        self.last_known_trade_ts = str(init_trades[-1].get("timestamp", "")) if init_trades else ""
         self.known_open_symbols = set(load_json_safe(POSITIONS_FILE, {}).keys())
         self.last_30m_audit_ts = time.time()
 
@@ -149,11 +154,11 @@ class SovereignAutonomousGuardianV18:
             await self.send_telegram(msg)
         self.known_open_symbols = curr_open
 
-        # Newly closed trades
+        # Newly closed trades (tracked by timestamp so 300-trade sliding window never masks new closes!)
         pnl_data = load_json_safe(PNL_FILE, {})
         trades   = pnl_data.get("trades", [])
-        if len(trades) > self.last_known_trade_count:
-            new_trades = trades[self.last_known_trade_count:]
+        new_trades = [t for t in trades if str(t.get("timestamp", "")) > self.last_known_trade_ts]
+        if new_trades:
             for t in new_trades:
                 icon = "🏆" if t.get("result") == "WIN" else "🩸"
                 msg = (
@@ -166,7 +171,48 @@ class SovereignAutonomousGuardianV18:
                     f"• *Wallet:* `${pnl_data.get('capital', 100):.2f}` (WR: `{pnl_data.get('win_rate', 0):.1f}%`)"
                 )
                 await self.send_telegram(msg)
-            self.last_known_trade_count = len(trades)
+            self.last_known_trade_ts = str(new_trades[-1].get("timestamp", self.last_known_trade_ts))
+
+        # Automatic 20-Trade Phase 5+ Baseline Milestone Scorecard (Zero Antigravity Tokens!)
+        p5_trades = [t for t in trades if str(t.get("timestamp", "")) >= PHASE5_START_TS]
+        ms_state = load_json_safe(MILESTONE_FILE, {})
+        if len(p5_trades) >= 20 and not ms_state.get("phase5_20_trades_notified"):
+            w_all = sum(1 for t in p5_trades if float(t.get("pnl", 0)) > 0)
+            l_all = len(p5_trades) - w_all
+            wr_all = (w_all / len(p5_trades)) * 100.0
+            net_all = sum(float(t.get("pnl", 0)) for t in p5_trades)
+            raw_all = sum(float(t.get("raw_pnl", 0)) for t in p5_trades)
+            fee_all = sum(float(t.get("fee", 0)) for t in p5_trades)
+
+            p52_trades = [t for t in p5_trades if str(t.get("timestamp", "")) >= PHASE52_PATCH_TS]
+            w_52 = sum(1 for t in p52_trades if float(t.get("pnl", 0)) > 0)
+            l_52 = len(p52_trades) - w_52
+            net_52 = sum(float(t.get("pnl", 0)) for t in p52_trades)
+            cap = float(pnl_data.get("capital", 100.0))
+
+            ms_msg = (
+                f"🏁 *V18 20-TRADE BASELINE COMPLETE!*\n"
+                f"━━━━━━━━━━━━━━━\n"
+                f"• *20-Trade Record:* `{w_all}W / {l_all}L` (`{wr_all:.1f}% WR`)\n"
+                f"• *Phase 5.2 (Post-Patch):* `{w_52}W / {l_52}L` (`${net_52:+.4f}` net)\n"
+                f"• *Gross Profit:* `${raw_all:+.4f}` | *Fees:* `${fee_all:.4f}`\n"
+                f"• *Total Net PnL:* `${net_all:+.4f}`\n"
+                f"• *Wallet Balance:* `${cap:.2f}`\n"
+                f"━━━━━━━━━━━━━━━\n"
+                f"Reply `/status` here or ask Antigravity in chat whenever you're ready for the next phase!"
+            )
+            sent_ok = await self.send_telegram(ms_msg)
+            ms_state["phase5_20_trades_notified"] = True
+            ms_state["completed_at"] = datetime.now().isoformat()
+            ms_state["trade_count"] = len(p5_trades)
+            ms_state["record"] = f"{w_all}W/{l_all}L ({wr_all:.1f}%)"
+            ms_state["phase52_record"] = f"{w_52}W/{l_52}L (${net_52:+.4f})"
+            ms_state["net_pnl"] = round(net_all, 4)
+            ms_state["wallet"] = round(cap, 4)
+            ms_state["telegram_sent"] = bool(sent_ok)
+            with open(MILESTONE_FILE, "w") as f:
+                json.dump(ms_state, f, indent=2)
+            log_guardian(f"20-Trade Milestone Reached! {w_all}W/{l_all}L ({wr_all:.1f}% WR), Net ${net_all:+.4f}, Wallet ${cap:.2f}")
 
     def format_status_report(self) -> str:
         pnl_data = load_json_safe(PNL_FILE, {})
