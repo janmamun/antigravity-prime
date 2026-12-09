@@ -548,7 +548,11 @@ class OrderFlowScalperV18:
 
             ohlcv = self.market_exch.fetch_ohlcv(symbol, '5m', limit=55)
             if not ohlcv or len(ohlcv) < 25:
-                return {"bull": False, "bear": False, "ema9": 0.0, "ema21": 0.0, "ema50": 0.0, "range_1h_pct": 1.0, "er_1h": 0.30, "rsi5m": 50.0}
+                return {
+                    "bull": False, "bear": False, "bull_pullback": False, "bear_pullback": False,
+                    "ema9": 0.0, "ema21": 0.0, "ema50": 0.0, "high_4h": 0.0, "low_4h": 0.0,
+                    "range_1h_pct": 1.0, "er_1h": 0.30, "rsi5m": 50.0
+                }
 
             closes = pd.Series([float(c[4]) for c in ohlcv])
             highs  = pd.Series([float(c[2]) for c in ohlcv])
@@ -558,6 +562,9 @@ class OrderFlowScalperV18:
             ema50  = float(closes.ewm(span=50, adjust=False).mean().iloc[-1])
             last_c = float(closes.iloc[-1])
             prev3  = float(closes.iloc[-4])  # 15 minutes ago
+            # 4-Hour (48 x 5m bars) Structural Resistance Ceiling & Support Floor (zero extra API cost!)
+            high_4h = float(highs.iloc[-48:].max())
+            low_4h  = float(lows.iloc[-48:].min())
             # 1-Hour (12 x 5m bars) high-low range % & Kaufman Efficiency Ratio (ER)
             h1_high = float(highs.iloc[-12:].max())
             h1_low  = float(lows.iloc[-12:].min())
@@ -568,19 +575,27 @@ class OrderFlowScalperV18:
             rsi5m_raw = float(self._calculate_rsi(closes, 14).iloc[-1])
             rsi5m     = 50.0 if pd.isna(rsi5m_raw) else rsi5m_raw
 
-            # Phase 4 Fix: Strictly mutually-exclusive 5m trend + 4h EMA50 anti-dead-cat-bounce filter!
+            # Phase 4 + 6.1: Strictly mutually-exclusive 5m impulse + 5m EMA21 institutional pullback regimes!
             macro_allows_bull = (last_c >= ema50 * 0.990) or (ema9 > ema21 * 1.0015 and last_c > prev3 * 1.002)
             macro_allows_bear = (last_c <= ema50 * 1.010) or (ema9 < ema21 * 0.9985 and last_c < prev3 * 0.998)
 
             is_htf_bull = (ema9 > ema21 * 1.0003) and (last_c >= ema9 * 0.9998) and (last_c > prev3) and macro_allows_bull
             is_htf_bear = (not is_htf_bull) and (ema9 < ema21 * 0.9997) and (last_c <= ema9 * 1.0002) and (last_c < prev3) and macro_allows_bear
 
+            # Institutional Pullback Regime: 5m EMA stack is trending (EMA9 > EMA21 >= EMA50), price pulled back near EMA21 without breaking structure
+            is_bull_pullback = (not is_htf_bear) and (ema9 > ema21 * 1.0004) and (ema21 >= ema50 * 0.9985) and (last_c >= ema21 * 0.9982) and (36.0 <= rsi5m <= 65.0)
+            is_bear_pullback = (not is_htf_bull) and (ema9 < ema21 * 0.9996) and (ema21 <= ema50 * 1.0015) and (last_c <= ema21 * 1.0018) and (35.0 <= rsi5m <= 64.0)
+
             res = {
                 "bull": is_htf_bull,
                 "bear": is_htf_bear,
+                "bull_pullback": is_bull_pullback,
+                "bear_pullback": is_bear_pullback,
                 "ema9": ema9,
                 "ema21": ema21,
                 "ema50": ema50,
+                "high_4h": high_4h,
+                "low_4h": low_4h,
                 "range_1h_pct": range_1h_pct,
                 "er_1h": er_1h,
                 "rsi5m": rsi5m,
@@ -588,7 +603,11 @@ class OrderFlowScalperV18:
             self._cache[cache_key] = {'val': res, 'time': now}
             return res
         except Exception:
-            return {"bull": True, "bear": True, "ema9": 0.0, "ema21": 0.0, "ema50": 0.0, "range_1h_pct": 1.0, "er_1h": 0.30, "rsi5m": 50.0}
+            return {
+                "bull": True, "bear": True, "bull_pullback": False, "bear_pullback": False,
+                "ema9": 0.0, "ema21": 0.0, "ema50": 0.0, "high_4h": 0.0, "low_4h": 0.0,
+                "range_1h_pct": 1.0, "er_1h": 0.30, "rsi5m": 50.0
+            }
 
     @staticmethod
     def _calculate_rsi(series, period=14):
@@ -700,8 +719,15 @@ class OrderFlowScalperV18:
         cvd_req   = self.dynamic_params["cvd_req"]
         obi_req   = self.dynamic_params["obi_req"]
 
-        # If a confirmed 30m PDL/PDH liquidity sweep occurred, relax volume requirement (Golden Era V17 edge)
-        effective_spike_req = spike_req * 0.75 if (bullish_pdl_sweep or bearish_pdh_sweep) else spike_req
+        # If a confirmed 30m PDL/PDH sweep OR discount-zone 1m reversal candle occurs, slightly relax volume floor
+        is_discount_turn_candidate = (
+            (0.15 <= pos_in_box <= 0.58 and current_price > float(df['Open'].iloc[-1]) and current_price >= float(df['High'].iloc[-2]))
+            or (0.42 <= pos_in_box <= 0.85 and current_price < float(df['Open'].iloc[-1]) and current_price <= float(df['Low'].iloc[-2]))
+        )
+        effective_spike_req = (
+            spike_req * 0.75 if (bullish_pdl_sweep or bearish_pdh_sweep)
+            else (max(1.85, spike_req * 0.86) if is_discount_turn_candidate else spike_req)
+        )
 
         if vol_multiple < effective_spike_req:
             return {
@@ -758,41 +784,61 @@ class OrderFlowScalperV18:
         close_pos  = (current_price - float(df['Low'].iloc[-1])) / bar_rng
         vwap_stretch_pct = (abs(current_price - vwap) / max(vwap, 1e-9)) * 100.0
 
+        high_4h            = float(htf.get("high_4h", 0.0))
+        low_4h             = float(htf.get("low_4h", 0.0))
+        htf_bull_any       = bool(htf.get("bull") or htf.get("bull_pullback"))
+        htf_bear_any       = bool(htf.get("bear") or htf.get("bear_pullback"))
+
         reasons = [
-            f"Vol: {vol_multiple:.1f}x (Req: {effective_spike_req:.2f}x) | CVD: {cvd:+.2f} | OBI: {obi:+.2f} | 30mBox: {pos_in_box*100:.0f}% (Rng:{box_range_pct:.2f}%) | 5mTrend:{'BULL' if htf['bull'] else ('BEAR' if htf['bear'] else 'FLAT')} (ER:{eff_er:.2f}) | BTC5m: {self.btc_5m_change_pct:+.2f}%"
+            f"Vol: {vol_multiple:.1f}x (Req: {effective_spike_req:.2f}x) | CVD: {cvd:+.2f} | OBI: {obi:+.2f} | 30mBox: {pos_in_box*100:.0f}% (Rng:{box_range_pct:.2f}%) | 5mTrend:{'BULL' if htf['bull'] else ('BULL-DIP' if htf.get('bull_pullback') else ('BEAR' if htf['bear'] else ('BEAR-RLY' if htf.get('bear_pullback') else 'FLAT')))} (ER:{eff_er:.2f}) | BTC5m: {self.btc_5m_change_pct:+.2f}%"
         ]
 
         is_alpha          = (symbol in ALPHA_TIER_COINS)
-        breakout_er_req   = 0.44 if is_alpha else 0.34
-        breakout_rng_req  = 0.82 if is_alpha else 0.68
+        breakout_er_req   = 0.48 if is_alpha else 0.42
+        breakout_rng_req  = 0.85 if is_alpha else 0.72
         is_strong_trend_er = (eff_er >= 0.34)
         max_vwap_stretch   = 0.85 if is_strong_trend_er else 0.48
 
-        # ── LONG EVALUATION (Two-Regime: Range Pullback vs High-ER Trend Continuation Breakout) ─────
+        # ── LONG EVALUATION (Phase 6.1: 5m Trend Pullback Dip Reclaim vs 4h-Cleared Breakout) ─────
         bar_bull_mom = (current_price >= float(df['Open'].iloc[-1])) and (current_price >= float(df['Close'].iloc[-3]))
         is_bull_trend = (current_price >= vwap) and (current_price >= sma20) and (sma20 >= sma40 * 0.9985) and bar_bull_mom and htf["bull"]
+        # Phase 6.1 Institutional Pullback Dip Reclaim: buys 15%–58% of 30m box when 5m uptrend is intact & 1m breaks prior bar high!
+        is_bull_dip_reclaim = (
+            htf_bull_any
+            and (0.15 <= pos_in_box <= 0.58)
+            and (current_price > float(df['Open'].iloc[-1]))
+            and (current_price >= float(df['High'].iloc[-2]))
+            and (close_pos >= 0.60)
+            and (sma20 >= sma40 * 0.9970)
+            and (current_price >= vwap * 0.9978)
+            and (30.0 <= rsi_1m_val <= 58.0)
+            and (cvd >= 0.22 and obi >= 0.12)
+        )
         btc_allows_long = (self.btc_5m_change_pct >= -0.05 and self.btc_15m_change_pct >= -0.25) if "BTC/" in symbol else (self.btc_5m_change_pct >= -0.08 and self.btc_15m_change_pct >= -0.25)
         is_high_er_breakout_long = (
             (eff_er >= breakout_er_req) and (box_range_pct >= breakout_rng_req)
-            and htf["bull"] and (0.65 < pos_in_box <= 1.04)
-            and (cvd >= 0.25) and (obi >= 0.12)
-            and (rsi_1m_val <= (63.0 if is_alpha else 67.0))
-            and (self.btc_5m_change_pct >= (0.04 if is_alpha else -0.02))
+            and htf["bull"] and (0.62 < pos_in_box <= 1.04)
+            and (cvd >= 0.30) and (obi >= 0.15)
+            and (rsi_1m_val <= (62.0 if is_alpha else 65.0))
+            and (self.btc_5m_change_pct >= (0.04 if is_alpha else 0.00))
         )
-        not_bull_trap = (0.18 <= pos_in_box <= 0.65) or is_high_er_breakout_long or (
-            0.65 < pos_in_box <= 0.78 and (box_range_pct >= breakout_rng_req) and ob["ask_vacuum"] and (obi >= max(obi_req, 0.24)) and (cvd >= 0.30)
-        )
+        not_bull_trap = (0.15 <= pos_in_box <= 0.62) or is_high_er_breakout_long
         long_cvd_req = max(cvd_req, 0.22)
-        long_quality = (32.0 <= rsi_1m_val <= 70.0) and (rsi_5m_val <= 73.0) and (vwap_stretch_pct <= max_vwap_stretch) and (close_pos >= 0.55)
+        long_quality = (30.0 <= rsi_1m_val <= 68.0) and (rsi_5m_val <= 72.0) and (vwap_stretch_pct <= max_vwap_stretch) and (close_pos >= 0.55)
 
-        if (is_bull_trend or (bullish_pdl_sweep and htf["bull"])) and (current_price >= vwap) and not_bull_trap and btc_allows_long and long_quality:
+        if (is_bull_trend or is_bull_dip_reclaim or (bullish_pdl_sweep and htf_bull_any)) and not_bull_trap and btc_allows_long and long_quality:
             fill_ask = ob.get("best_ask") if ob.get("best_ask", 0) > 0 else current_price
             maker_bid = ob.get("best_bid") if ob.get("best_bid", 0) > 0 else fill_ask
             headroom_pct = ((box_30m_high - fill_ask) / max(fill_ask, 1e-9)) * 100.0
-            has_long_room = (headroom_pct >= 0.34) or is_high_er_breakout_long or (box_range_pct >= breakout_rng_req and ob["ask_vacuum"] and obi >= 0.24 and cvd >= 0.30 and vol_multiple >= 2.6 and eff_er >= 0.28)
-            if has_long_room and (fill_ask >= vwap) and ((cvd >= long_cvd_req and obi >= 0.10) or (obi >= 0.24 and cvd >= 0.16) or (bullish_pdl_sweep and cvd >= 0.18 and obi >= 0.10)):
-                tag = "5m+1m PDL Sweep + OrderFlow" if bullish_pdl_sweep else ("Squeeze-Ignition Breakout" if (is_squeeze_ignition and is_high_er_breakout_long) else ("High-ER Trend Breakout" if is_high_er_breakout_long else ("5m+1m Breakout + Vacuum" if pos_in_box > 0.65 else "5m+1m Golden Era Trend + OBI/CVD")))
-                reasons.append(f"🔥 LONG [{tag}]: MakerBid={maker_bid:.5g} (Ask={fill_ask:.5g}) | VWAP={vwap:.5g} | Headroom={headroom_pct:.2f}% | ER={eff_er:.2f} | RSI1m={rsi_1m_val:.0f}")
+            room_4h_high_pct = ((high_4h - fill_ask) / max(fill_ask, 1e-9)) * 100.0 if high_4h > 0 else 1.0
+            is_blue_sky_4h   = (high_4h > 0) and (fill_ask >= high_4h * 0.9995) and (eff_er >= 0.48) and (cvd >= 0.34) and (obi >= 0.18) and (rsi_1m_val <= 64.0)
+            # Phase 6.1 4-Hour Ceiling Guard: Never buy Box > 62% if a 4h resistance ceiling sits < 0.45% overhead (blocks DOT 79%, ARB 76%, BTC $50,394 under $50,511!)
+            cleared_4h_ceiling = (pos_in_box <= 0.62) or (room_4h_high_pct >= 0.45) or is_blue_sky_4h
+            vwap_ok = (fill_ask >= vwap * 0.9978) if is_bull_dip_reclaim else (fill_ask >= vwap)
+            has_long_room = (headroom_pct >= 0.34) or (is_high_er_breakout_long and cleared_4h_ceiling)
+            if cleared_4h_ceiling and has_long_room and vwap_ok and ((cvd >= long_cvd_req and obi >= 0.10) or (obi >= 0.24 and cvd >= 0.16) or (bullish_pdl_sweep and cvd >= 0.18 and obi >= 0.10)):
+                tag = "5m+1m PDL Sweep + OrderFlow" if bullish_pdl_sweep else ("5m Trend Pullback Reclaim" if is_bull_dip_reclaim else ("4h Blue-Sky Breakout" if is_blue_sky_4h else ("High-ER Trend Breakout" if is_high_er_breakout_long else "5m+1m Golden Era Trend + OBI/CVD")))
+                reasons.append(f"🔥 LONG [{tag}]: MakerBid={maker_bid:.5g} (Ask={fill_ask:.5g}) | VWAP={vwap:.5g} | Headroom={headroom_pct:.2f}% (4hRm:{room_4h_high_pct:.2f}%) | ER={eff_er:.2f} | RSI1m={rsi_1m_val:.0f}")
                 return {
                     "symbol": symbol, "signal": "BUY", "reasons": reasons,
                     "price": fill_ask, "best_bid": maker_bid, "best_ask": fill_ask,
@@ -801,31 +847,45 @@ class OrderFlowScalperV18:
                     "box_range_pct": round(box_range_pct, 3)
                 }
 
-        # ── SHORT EVALUATION (Two-Regime: Range Rejection vs High-ER Bear Breakdown) ────
+        # ── SHORT EVALUATION (Phase 6.1: 5m Trend Rally Rejection vs 4h-Cleared Breakdown) ────
         bar_bear_mom = (current_price <= float(df['Open'].iloc[-1])) and (current_price <= float(df['Close'].iloc[-3]))
         is_bear_trend = (current_price <= vwap * 0.9995) and (current_price <= sma20) and (sma20 <= sma40 * 1.0015) and bar_bear_mom and htf["bear"]
+        # Phase 6.1 Institutional Rally Rejection: shorts 42%–85% of 30m box when 5m downtrend is intact & 1m breaks prior bar low!
+        is_bear_rally_reject = (
+            htf_bear_any
+            and (0.42 <= pos_in_box <= 0.85)
+            and (current_price < float(df['Open'].iloc[-1]))
+            and (current_price <= float(df['Low'].iloc[-2]))
+            and (close_pos <= 0.40)
+            and (sma20 <= sma40 * 1.0030)
+            and (current_price <= vwap * 1.0022)
+            and (42.0 <= rsi_1m_val <= 70.0)
+            and (cvd <= -0.24 and obi <= -0.12)
+        )
         btc_allows_short = (self.btc_5m_change_pct <= 0.05 and self.btc_15m_change_pct <= 0.25) if "BTC/" in symbol else (self.btc_5m_change_pct <= 0.08 and self.btc_15m_change_pct <= 0.25)
         is_high_er_breakdown_short = (
             (eff_er >= breakout_er_req) and (box_range_pct >= breakout_rng_req)
-            and htf["bear"] and (-0.04 <= pos_in_box < 0.35)
-            and (cvd <= -0.25) and (obi <= -0.12)
-            and (rsi_1m_val >= (39.0 if is_alpha else 37.0))
-            and (self.btc_5m_change_pct <= (-0.04 if is_alpha else 0.02))
+            and htf["bear"] and (-0.04 <= pos_in_box < 0.38)
+            and (cvd <= -0.30) and (obi <= -0.15)
+            and (rsi_1m_val >= (40.0 if is_alpha else 38.0))
+            and (self.btc_5m_change_pct <= (-0.04 if is_alpha else 0.00))
         )
-        not_bear_trap = (0.35 <= pos_in_box <= 0.82) or is_high_er_breakdown_short or (
-            0.22 <= pos_in_box < 0.35 and (box_range_pct >= breakout_rng_req) and ob["bid_vacuum"] and (obi <= -max(obi_req, 0.24)) and (cvd <= -0.30)
-        )
+        not_bear_trap = (0.38 <= pos_in_box <= 0.85) or is_high_er_breakdown_short
         short_cvd_req = max(cvd_req, 0.25)
-        short_quality = (30.0 <= rsi_1m_val <= 68.0) and (rsi_5m_val >= 27.0) and (vwap_stretch_pct <= max_vwap_stretch) and (close_pos <= 0.45)
+        short_quality = (32.0 <= rsi_1m_val <= 70.0) and (rsi_5m_val >= 28.0) and (vwap_stretch_pct <= max_vwap_stretch) and (close_pos <= 0.45)
 
-        if (is_bear_trend or (bearish_pdh_sweep and htf["bear"])) and (current_price <= vwap) and not_bear_trap and btc_allows_short and short_quality:
+        if (is_bear_trend or is_bear_rally_reject or (bearish_pdh_sweep and htf_bear_any)) and not_bear_trap and btc_allows_short and short_quality:
             fill_bid = ob.get("best_bid") if ob.get("best_bid", 0) > 0 else current_price
             maker_ask = ob.get("best_ask") if ob.get("best_ask", 0) > 0 else fill_bid
             downroom_pct = ((fill_bid - box_30m_low) / max(fill_bid, 1e-9)) * 100.0
-            has_short_room = (downroom_pct >= 0.34) or is_high_er_breakdown_short or (box_range_pct >= breakout_rng_req and ob["bid_vacuum"] and obi <= -0.24 and cvd <= -0.30 and vol_multiple >= 2.6 and eff_er >= 0.28)
-            if has_short_room and (fill_bid <= vwap) and ((cvd <= -short_cvd_req and obi <= -0.10) or (obi <= -0.24 and cvd <= -0.16) or (bearish_pdh_sweep and cvd <= -0.18 and obi <= -0.10)):
-                tag = "30m PDH Fakeout Sweep + OrderFlow" if bearish_pdh_sweep else ("Squeeze-Ignition Breakdown" if (is_squeeze_ignition and is_high_er_breakdown_short) else ("High-ER Bear Breakdown" if is_high_er_breakdown_short else ("30m Breakdown + Vacuum/Flow" if pos_in_box < 0.28 else "Golden Era Bear Trend + OBI/CVD")))
-                reasons.append(f"🩸 SHORT [{tag}]: MakerAsk={maker_ask:.5g} (Bid={fill_bid:.5g}) | VWAP={vwap:.5g} | Downroom={downroom_pct:.2f}% | ER={eff_er:.2f} | RSI1m={rsi_1m_val:.0f}")
+            room_4h_low_pct = ((fill_bid - low_4h) / max(fill_bid, 1e-9)) * 100.0 if low_4h > 0 else 1.0
+            is_blue_sky_4h_bear = (low_4h > 0) and (fill_bid <= low_4h * 1.0005) and (eff_er >= 0.48) and (cvd <= -0.34) and (obi <= -0.18) and (rsi_1m_val >= 38.0)
+            cleared_4h_floor = (pos_in_box >= 0.38) or (room_4h_low_pct >= 0.45) or is_blue_sky_4h_bear
+            vwap_short_ok = (fill_bid <= vwap * 1.0022) if is_bear_rally_reject else (fill_bid <= vwap)
+            has_short_room = (downroom_pct >= 0.34) or (is_high_er_breakdown_short and cleared_4h_floor)
+            if cleared_4h_floor and has_short_room and vwap_short_ok and ((cvd <= -short_cvd_req and obi <= -0.10) or (obi <= -0.24 and cvd <= -0.16) or (bearish_pdh_sweep and cvd <= -0.18 and obi <= -0.10)):
+                tag = "30m PDH Fakeout Sweep + OrderFlow" if bearish_pdh_sweep else ("5m Trend Rally Rejection" if is_bear_rally_reject else ("4h Blue-Sky Breakdown" if is_blue_sky_4h_bear else ("High-ER Bear Breakdown" if is_high_er_breakdown_short else "Golden Era Bear Trend + OBI/CVD")))
+                reasons.append(f"🩸 SHORT [{tag}]: MakerAsk={maker_ask:.5g} (Bid={fill_bid:.5g}) | VWAP={vwap:.5g} | Downroom={downroom_pct:.2f}% (4hRm:{room_4h_low_pct:.2f}%) | ER={eff_er:.2f} | RSI1m={rsi_1m_val:.0f}")
                 return {
                     "symbol": symbol, "signal": "SELL", "reasons": reasons,
                     "price": fill_bid, "best_bid": fill_bid, "best_ask": maker_ask,

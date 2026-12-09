@@ -1,31 +1,13 @@
 {
-  "capital": 102.53368654009377,
+  "capital": 102.22220462145141,
   "initial_capital": 100,
-  "total_pnl": 2.5338,
-  "total_fees_paid": 6.2985,
+  "total_pnl": 2.2223,
+  "total_fees_paid": 6.3559,
   "total_wins": 219,
-  "total_losses": 225,
-  "win_rate": 49.3,
-  "last_updated": "2026-12-08T21:00:40.859635",
+  "total_losses": 227,
+  "win_rate": 49.1,
+  "last_updated": "2026-12-09T19:28:04.964835",
   "trades": [
-    {
-      "symbol": "BNB/USDT:USDT",
-      "side": "SELL",
-      "entry": 706.61,
-      "exit": 706.6,
-      "result": "WIN",
-      "pnl": 0.0008,
-      "timestamp": "2026-08-28T17:19:46.855782"
-    },
-    {
-      "symbol": "DOGE/USDT:USDT",
-      "side": "SELL",
-      "entry": 0.087,
-      "exit": 0.087,
-      "result": "WIN",
-      "pnl": 0.0184,
-      "timestamp": "2026-08-28T17:27:14.809464"
-    },
     {
       "symbol": "SLP/USDT:USDT",
       "side": "BUY",
@@ -3381,6 +3363,30 @@
       "fee": 0.0287,
       "pnl": 0.0913,
       "timestamp": "2026-12-08T21:00:40.859603"
+    },
+    {
+      "symbol": "DOT/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.5191,
+      "exit": 0.518062,
+      "result": "LOSS",
+      "reason": "STOP_LOSS",
+      "raw_pnl": -0.082,
+      "fee": 0.0328,
+      "pnl": -0.1148,
+      "timestamp": "2026-12-09T12:19:09.984636"
+    },
+    {
+      "symbol": "ARB/USDT:USDT",
+      "side": "BUY",
+      "entry": 0.10315,
+      "exit": 0.102717,
+      "result": "LOSS",
+      "reason": "STOP_LOSS",
+      "raw_pnl": -0.1721,
+      "fee": 0.0246,
+      "pnl": -0.1966,
+      "timestamp": "2026-12-09T19:28:04.964714"
     }
   ]
 }
