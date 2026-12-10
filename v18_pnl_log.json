@@ -1,22 +1,13 @@
 {
-  "capital": 102.11810252441465,
+  "capital": 101.79285567719701,
   "initial_capital": 100,
-  "total_pnl": 2.1182,
-  "total_fees_paid": 6.4296,
+  "total_pnl": 1.793,
+  "total_fees_paid": 6.4703,
   "total_wins": 221,
-  "total_losses": 228,
-  "win_rate": 49.2,
-  "last_updated": "2026-12-10T15:29:37.776405",
+  "total_losses": 229,
+  "win_rate": 49.1,
+  "last_updated": "2026-12-10T18:36:30.951521",
   "trades": [
-    {
-      "symbol": "PUMP/USDT:USDT",
-      "side": "SELL",
-      "entry": 0.0048,
-      "exit": 0.0048,
-      "result": "LOSS",
-      "pnl": -0.259,
-      "timestamp": "2026-08-28T19:48:10.106846"
-    },
     {
       "symbol": "PAXG/USDT:USDT",
       "side": "SELL",
@@ -3396,6 +3387,18 @@
       "fee": 0.0327,
       "pnl": 0.0387,
       "timestamp": "2026-12-10T15:29:37.776300"
+    },
+    {
+      "symbol": "BTC/USDT:USDT",
+      "side": "SELL",
+      "entry": 47278.4,
+      "exit": 47476.96928,
+      "result": "LOSS",
+      "reason": "STOP_LOSS",
+      "raw_pnl": -0.2846,
+      "fee": 0.0407,
+      "pnl": -0.3252,
+      "timestamp": "2026-12-10T18:36:30.951481"
     }
   ]
 }

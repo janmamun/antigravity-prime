@@ -812,13 +812,10 @@ class OrderFlowScalperV18:
         is_alpha          = (symbol in ALPHA_TIER_COINS)
         breakout_er_req   = 0.45 if is_alpha else 0.36
         breakout_rng_req  = 0.82 if is_alpha else 0.68
-        is_strong_trend_er = (eff_er >= 0.34)
-        max_vwap_stretch   = 0.85 if (is_strong_trend_er or has_macro_pullback_trend) else 0.55
 
-        # ── LONG EVALUATION (Phase 6.2: 5m Trend Pullback Dip Reclaim vs 4h-Cleared Breakout) ─────
+        # ── LONG EVALUATION (Phase 7.1: 5m Trend Pullback Dip Reclaim vs Non-Stretched 4h Breakout) ─────
         bar_bull_mom = (current_price >= float(df['Open'].iloc[-1])) and (current_price >= float(df['Close'].iloc[-3]))
         is_bull_trend = (current_price >= vwap) and (current_price >= sma20) and (sma20 >= sma40 * 0.9985) and bar_bull_mom and htf["bull"]
-        # Phase 6.2 Institutional Pullback Dip Reclaim: buys 15%–58% of 30m box (naturally below 30m VWAP midpoint, anchored above 5m EMA50!)
         macro_bull_floor_ok = (ema50_5m <= 0) or (current_price >= ema50_5m * 0.9960)
         is_bull_dip_reclaim = (
             htf_bull_any
@@ -834,21 +831,22 @@ class OrderFlowScalperV18:
         is_high_er_breakout_long = (
             (eff_er >= breakout_er_req) and (box_range_pct >= breakout_rng_req)
             and htf["bull"] and (0.62 < pos_in_box <= 1.18)
+            and (vwap_stretch_pct <= 0.50)
             and (cvd >= 0.28) and (obi >= 0.14)
-            and (rsi_1m_val <= (63.0 if is_alpha else 68.0))
+            and (rsi_1m_val <= (61.0 if is_alpha else 63.0))
             and (self.btc_5m_change_pct >= (0.04 if is_alpha else -0.01))
         )
         not_bull_trap = (0.15 <= pos_in_box <= 0.62) or is_high_er_breakout_long
         long_cvd_req = max(cvd_req, 0.22)
-        long_quality = (28.0 <= rsi_1m_val <= 69.0) and (rsi_5m_val <= 72.0) and (vwap_stretch_pct <= max_vwap_stretch) and (close_pos >= 0.55)
+        eff_long_stretch_cap = 0.75 if is_bull_dip_reclaim else 0.50
+        long_quality = (28.0 <= rsi_1m_val <= 65.0) and (rsi_5m_val <= 70.0) and (vwap_stretch_pct <= eff_long_stretch_cap) and (close_pos >= 0.55)
 
         if (is_bull_trend or is_bull_dip_reclaim or (bullish_pdl_sweep and htf_bull_any)) and not_bull_trap and btc_allows_long and long_quality:
             fill_ask = ob.get("best_ask") if ob.get("best_ask", 0) > 0 else current_price
             maker_bid = ob.get("best_bid") if ob.get("best_bid", 0) > 0 else fill_ask
             headroom_pct = ((box_30m_high - fill_ask) / max(fill_ask, 1e-9)) * 100.0
             room_4h_high_pct = ((high_4h - fill_ask) / max(fill_ask, 1e-9)) * 100.0 if high_4h > 0 else 1.0
-            is_blue_sky_4h   = (high_4h > 0) and (fill_ask >= high_4h * 0.9995) and (eff_er >= 0.38) and (cvd >= 0.30) and (obi >= 0.15) and (rsi_1m_val <= 68.0)
-            # Phase 6.1/6.2 4-Hour Ceiling Guard: Never buy Box > 62% if a 4h resistance ceiling sits < 0.45% overhead unless breaking fresh 4h blue sky!
+            is_blue_sky_4h   = (high_4h > 0) and (fill_ask >= high_4h * 0.9995) and (vwap_stretch_pct <= 0.50) and (eff_er >= 0.38) and (cvd >= 0.30) and (obi >= 0.15) and (rsi_1m_val <= 63.0)
             cleared_4h_ceiling = (pos_in_box <= 0.62) or (room_4h_high_pct >= 0.45) or is_blue_sky_4h
             vwap_ok = macro_bull_floor_ok if is_bull_dip_reclaim else (fill_ask >= vwap)
             has_long_room = (headroom_pct >= 0.34) or (is_high_er_breakout_long and cleared_4h_ceiling)
@@ -860,13 +858,14 @@ class OrderFlowScalperV18:
                     "price": fill_ask, "best_bid": maker_bid, "best_ask": fill_ask,
                     "atr": atr, "obi": obi, "cvd": cvd,
                     "vol_mult": round(vol_multiple, 2), "er_1h": round(eff_er, 3),
-                    "box_range_pct": round(box_range_pct, 3)
+                    "box_range_pct": round(box_range_pct, 3),
+                    "vwap_stretch_pct": round(vwap_stretch_pct, 3),
+                    "rsi_1m": round(rsi_1m_val, 1)
                 }
 
-        # ── SHORT EVALUATION (Phase 6.2: 5m Trend Rally Rejection vs 4h-Cleared Waterfall Breakdown) ────
+        # ── SHORT EVALUATION (Phase 7.1: 5m Trend Rally Rejection vs Non-Stretched 4h Breakdown) ────
         bar_bear_mom = (current_price <= float(df['Open'].iloc[-1])) and (current_price <= float(df['Close'].iloc[-3]))
         is_bear_trend = (current_price <= vwap * 0.9995) and (current_price <= sma20) and (sma20 <= sma40 * 1.0015) and bar_bear_mom and htf["bear"]
-        # Phase 6.2 Institutional Rally Rejection: shorts 42%–85% of 30m box (naturally above 30m VWAP midpoint, capped below 5m EMA50!)
         macro_bear_ceil_ok = (ema50_5m <= 0) or (current_price <= ema50_5m * 1.0040)
         is_bear_rally_reject = (
             htf_bear_any
@@ -882,20 +881,23 @@ class OrderFlowScalperV18:
         is_high_er_breakdown_short = (
             (eff_er >= breakout_er_req) and (box_range_pct >= breakout_rng_req)
             and htf["bear"] and (-0.18 <= pos_in_box < 0.38)
+            and (vwap_stretch_pct <= 0.50)
             and (cvd <= -0.28) and (obi <= -0.14)
-            and (rsi_1m_val >= (36.0 if is_alpha else 31.0))
+            and (rsi_1m_val >= (39.0 if is_alpha else 37.0))
             and (self.btc_5m_change_pct <= (-0.04 if is_alpha else 0.01))
         )
         not_bear_trap = (0.38 <= pos_in_box <= 0.85) or is_high_er_breakdown_short
         short_cvd_req = max(cvd_req, 0.24)
-        short_quality = (30.0 <= rsi_1m_val <= 72.0) and (rsi_5m_val >= 26.0) and (vwap_stretch_pct <= max_vwap_stretch) and (close_pos <= 0.45)
+        eff_short_stretch_cap = 0.75 if is_bear_rally_reject else 0.50
+        short_quality = (35.0 <= rsi_1m_val <= 72.0) and (rsi_5m_val >= 28.0) and (vwap_stretch_pct <= eff_short_stretch_cap) and (close_pos <= 0.45)
 
         if (is_bear_trend or is_bear_rally_reject or (bearish_pdh_sweep and htf_bear_any)) and not_bear_trap and btc_allows_short and short_quality:
             fill_bid = ob.get("best_bid") if ob.get("best_bid", 0) > 0 else current_price
             maker_ask = ob.get("best_ask") if ob.get("best_ask", 0) > 0 else fill_bid
             downroom_pct = ((fill_bid - box_30m_low) / max(fill_bid, 1e-9)) * 100.0
             room_4h_low_pct = ((fill_bid - low_4h) / max(fill_bid, 1e-9)) * 100.0 if low_4h > 0 else 1.0
-            is_blue_sky_4h_bear = (low_4h > 0) and (fill_bid <= low_4h * 1.0005) and (eff_er >= 0.38) and (cvd <= -0.30) and (obi <= -0.15) and (rsi_1m_val >= 31.0)
+            # Phase 7.1 Anti-Capitulation Guard: Blocks shorting 4h lows when RSI1m < 37 or stretched > 0.50% below VWAP (blocks BTC $47,278 under VWAP $47,631!)
+            is_blue_sky_4h_bear = (low_4h > 0) and (fill_bid <= low_4h * 1.0005) and (vwap_stretch_pct <= 0.50) and (eff_er >= 0.38) and (cvd <= -0.30) and (obi <= -0.15) and (rsi_1m_val >= 37.0)
             cleared_4h_floor = (pos_in_box >= 0.38) or (room_4h_low_pct >= 0.45) or is_blue_sky_4h_bear
             vwap_short_ok = macro_bear_ceil_ok if is_bear_rally_reject else (fill_bid <= vwap)
             has_short_room = (downroom_pct >= 0.34) or (is_high_er_breakdown_short and cleared_4h_floor)
@@ -907,7 +909,9 @@ class OrderFlowScalperV18:
                     "price": fill_bid, "best_bid": fill_bid, "best_ask": maker_ask,
                     "atr": atr, "obi": obi, "cvd": cvd,
                     "vol_mult": round(vol_multiple, 2), "er_1h": round(eff_er, 3),
-                    "box_range_pct": round(box_range_pct, 3)
+                    "box_range_pct": round(box_range_pct, 3),
+                    "vwap_stretch_pct": round(vwap_stretch_pct, 3),
+                    "rsi_1m": round(rsi_1m_val, 1)
                 }
 
         return {
@@ -1015,15 +1019,19 @@ class OrderFlowScalperV18:
             tp_idx = signal_data.get("custom_tp") or (price * (1 - tp_pct))
             sl_idx = signal_data.get("custom_sl") or (price * (1 + sl_pct))
 
-        # Phase 6: 12% A+ Conviction + House-Money Principal-Locked Dynamic Sizing
-        sig_rng = float(signal_data.get("box_range_pct", 0.0))
-        sig_cvd = float(signal_data.get("cvd", 0.0))
-        sig_obi = float(signal_data.get("obi", 0.0))
+        # Phase 7.1: 12% A+ Conviction + House-Money Sizing ONLY on fresh/pullback waves (vwap_stretch <= 0.40%, RSI1m 38-62)
+        sig_rng     = float(signal_data.get("box_range_pct", 0.0))
+        sig_cvd     = float(signal_data.get("cvd", 0.0))
+        sig_obi     = float(signal_data.get("obi", 0.0))
+        sig_stretch = float(signal_data.get("vwap_stretch_pct", 0.50))
+        sig_rsi     = float(signal_data.get("rsi_1m", 50.0))
         is_aplus_major = (
             (symbol in MAJOR_TIER_COINS)
             and not signal_data.get("custom_tp")
             and (sig_er >= 0.45)
             and (sig_rng >= 0.80)
+            and (sig_stretch <= 0.40)
+            and (38.0 <= sig_rsi <= 62.0)
             and (abs(sig_cvd) >= 0.32)
             and ((abs(sig_obi) >= 0.20) or (sig_er >= 0.55 and abs(sig_cvd) >= 0.40 and abs(sig_obi) >= 0.14))
         )
