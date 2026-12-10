@@ -1,22 +1,13 @@
 {
-  "capital": 102.22220462145141,
+  "capital": 102.02593798857822,
   "initial_capital": 100,
-  "total_pnl": 2.2223,
-  "total_fees_paid": 6.3559,
+  "total_pnl": 2.026,
+  "total_fees_paid": 6.3804,
   "total_wins": 219,
-  "total_losses": 227,
-  "win_rate": 49.1,
-  "last_updated": "2026-12-09T19:28:04.964835",
+  "total_losses": 228,
+  "win_rate": 49.0,
+  "last_updated": "2026-12-10T02:11:41.527536",
   "trades": [
-    {
-      "symbol": "SLP/USDT:USDT",
-      "side": "BUY",
-      "entry": 0.0006,
-      "exit": 0.0006,
-      "result": "WIN",
-      "pnl": 0.2642,
-      "timestamp": "2026-08-28T19:21:45.130753"
-    },
     {
       "symbol": "SUI/USDT:USDT",
       "side": "BUY",
@@ -3387,6 +3378,18 @@
       "fee": 0.0246,
       "pnl": -0.1966,
       "timestamp": "2026-12-09T19:28:04.964714"
+    },
+    {
+      "symbol": "BTC/USDT:USDT",
+      "side": "BUY",
+      "entry": 50393.9,
+      "exit": 50182.24562,
+      "result": "LOSS",
+      "reason": "STOP_LOSS",
+      "raw_pnl": -0.1717,
+      "fee": 0.0245,
+      "pnl": -0.1963,
+      "timestamp": "2026-12-10T02:11:41.527513"
     }
   ]
 }
