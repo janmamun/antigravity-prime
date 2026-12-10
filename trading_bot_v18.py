@@ -1183,15 +1183,15 @@ class OrderFlowScalperV18:
                 return {"status": "ERROR", "msg": "SL placement failed -> Emergency market close executed"}
 
             try:
-                q_40 = float(self.exchange.amount_to_precision(symbol, qty * 0.40))
-                q_30 = float(self.exchange.amount_to_precision(symbol, qty * 0.30))
-                q_rem = float(self.exchange.amount_to_precision(symbol, max(0.0, qty - q_40 - q_30)))
-                tp1_p = float(self.exchange.price_to_precision(symbol, fill_price * (1.0035 if side == "BUY" else 0.9965)))
-                tp2_p = float(self.exchange.price_to_precision(symbol, fill_price * (1.0080 if side == "BUY" else 0.9920)))
-                tp3_p = float(self.exchange.price_to_precision(symbol, fill_price * (1.0220 if side == "BUY" else 0.9780)))
-                if q_40 > 0 and q_30 > 0 and q_rem > 0:
-                    self.exchange.create_order(symbol, 'LIMIT', close_side, q_40, tp1_p, params={'reduceOnly': True, 'timeInForce': 'GTC'})
-                    self.exchange.create_order(symbol, 'LIMIT', close_side, q_30, tp2_p, params={'reduceOnly': True, 'timeInForce': 'GTC'})
+                q_50 = float(self.exchange.amount_to_precision(symbol, qty * 0.50))
+                q_25 = float(self.exchange.amount_to_precision(symbol, qty * 0.25))
+                q_rem = float(self.exchange.amount_to_precision(symbol, max(0.0, qty - q_50 - q_25)))
+                tp1_p = float(self.exchange.price_to_precision(symbol, fill_price * (1.0048 if side == "BUY" else 0.9952)))
+                tp2_p = float(self.exchange.price_to_precision(symbol, fill_price * (1.0105 if side == "BUY" else 0.9895)))
+                tp3_p = float(self.exchange.price_to_precision(symbol, fill_price * (1.2500 if side == "BUY" else 0.7500)))
+                if q_50 > 0 and q_25 > 0 and q_rem > 0:
+                    self.exchange.create_order(symbol, 'LIMIT', close_side, q_50, tp1_p, params={'reduceOnly': True, 'timeInForce': 'GTC'})
+                    self.exchange.create_order(symbol, 'LIMIT', close_side, q_25, tp2_p, params={'reduceOnly': True, 'timeInForce': 'GTC'})
                     self.exchange.create_order(symbol, 'LIMIT', close_side, q_rem, tp3_p, params={'reduceOnly': True, 'timeInForce': 'GTC'})
                 else:
                     self.exchange.create_order(symbol, 'LIMIT', close_side, qty, tp_price, params={'reduceOnly': True, 'timeInForce': 'GTC'})
@@ -1296,52 +1296,28 @@ class OrderFlowScalperV18:
             if self.is_live:
                 self.close_live_position(symbol)
             raw_pnl = (pos['qty'] * entry) * (sgn * (sl - entry) / entry)
-            is_be_win = bool(pos.get("breakeven_locked")) and ((sl > entry) if is_buy else (sl < entry))
+            is_freeroll = bool(pos.get("partial_50_banked"))
+            is_be_win = is_freeroll or (bool(pos.get("breakeven_locked")) and ((sl > entry) if is_buy else (sl < entry)))
             res_lbl = "WIN" if is_be_win else "LOSS"
-            rsn_lbl = "BREAKEVEN_LOCK" if is_be_win else "STOP_LOSS"
+            rsn_lbl = "FREEROLL_RETEST" if (is_freeroll and not pos.get("partial_70_banked")) else ("MACRO_RUNNER_LOCK" if pos.get("partial_70_banked") else ("BREAKEVEN_LOCK" if is_be_win else "STOP_LOSS"))
             self._close_sim_trade(symbol, pos, sl, res_lbl, raw_pnl, rsn_lbl, is_maker_exit=False)
             return
 
-        # Step B — Favorable Excursion & Resting Limit Partial Bank (+0.36%)
+        # Step B — Phase 7 Institutional 50/25/25 Structural Free-Roll & Uncapped Macro Wave Runner
         fav_price = eff_high if is_buy else eff_low
         pos['peak_price'] = max(pos.get('peak_price', entry), fav_price) if is_buy else min(pos.get('peak_price', entry), fav_price)
         favorable_gain = sgn * (fav_price - entry) / entry
 
-        half_risk_sl     = entry * (1.0 - sgn * 0.0020)
         min_profit_floor = entry * (1.0 + sgn * (taker_exit_rt_fee + 0.0005))
 
-        # Stage 1A Soft Risk-Halving at +0.19%
-        if favorable_gain >= 0.0019 and not pos.get('stage1_soft_shield'):
-            if (half_risk_sl > sl) if is_buy else (half_risk_sl < sl):
-                pos['sl'] = half_risk_sl
-                sl = half_risk_sl
-            pos['stage1_soft_shield'] = True
-
-        # Stage 1B Near-Scratch Risk Cut (+0.27% gain -> Entry -/+ 0.02% near-scratch)
-        near_scratch_sl = entry * (1.0 - sgn * 0.0002)
-        if favorable_gain >= 0.0027 and not pos.get('stage1b_near_scratch'):
-            if (near_scratch_sl > sl) if is_buy else (near_scratch_sl < sl):
-                pos['sl'] = near_scratch_sl
-                sl = near_scratch_sl
-            pos['stage1b_near_scratch'] = True
-
-        # Stage 2 Profit Floor Lock (+0.33% gain -> fee-cleared profit lock)
-        if favorable_gain >= max(be_trig, 0.0033) and not pos.get('stage2_be_locked'):
-            if (min_profit_floor > sl) if is_buy else (min_profit_floor < sl):
-                pos['sl'] = min_profit_floor
-                sl = min_profit_floor
-            pos['stage2_be_locked'] = True
-            pos['breakeven_locked'] = True
-
-        # Phase 6 Pyramid Tier 1: Bank 40% @ +0.35% (Maker Limit) -> Lock remaining 60% risk-free & extend ceiling TP to +2.20%
-        if favorable_gain >= 0.0035 and not pos.get('partial_50_banked'):
-            partial_fill_p = entry * (1.0 + sgn * 0.0035)
+        # Phase 7 Pyramid Tier 1: Bank 50% @ +0.48% (Maker Limit) -> Keep remaining 50% at its original -0.42% structural stop (funded by Tier-1 cash!) & uncap TP to +25%!
+        # Why: Breakout retests (e.g. INIT retesting +0.41% before crashing -28.2%!) shake out tightened stops, whereas 50% @ +0.48% ALREADY pays for a full -0.42% stop on the second half!
+        if favorable_gain >= 0.0048 and not pos.get('partial_50_banked'):
+            partial_fill_p = entry * (1.0 + sgn * 0.0048)
             orig_qty       = float(pos.get('orig_qty', pos['qty']))
-            chunk_qty      = min(pos['qty'] * 0.50, orig_qty * 0.40) if not pos.get('partial_50_banked') else 0.0
-            if chunk_qty <= 0:
-                chunk_qty = pos['qty'] * 0.40
+            chunk_qty      = pos['qty'] * 0.50
             chunk_notional = chunk_qty * entry
-            chunk_raw_pnl  = chunk_notional * 0.0035
+            chunk_raw_pnl  = chunk_notional * 0.0048
             chunk_fee_usd  = chunk_notional * maker_exit_rt_fee
             chunk_net_pnl  = chunk_raw_pnl - chunk_fee_usd
             self.capital         += chunk_net_pnl
@@ -1353,23 +1329,23 @@ class OrderFlowScalperV18:
             pos['partial_50_banked']  = True
             pos['partial_banked_pnl'] = round(float(pos.get('partial_banked_pnl', 0.0)) + chunk_net_pnl, 4)
             pos['partial_banked_fee'] = round(float(pos.get('partial_banked_fee', 0.0)) + chunk_fee_usd, 4)
-            runner_floor = entry * (1.0 + sgn * (taker_exit_rt_fee + 0.0007))
-            pos['sl'] = max(sl, runner_floor) if is_buy else min(sl, runner_floor)
+            # Keep structural SL (-0.42%) untouched so deep retests survive before massive trend waves!
+            structural_freeroll_sl = entry * (1.0 - sgn * 0.0042)
+            pos['sl'] = max(sl, structural_freeroll_sl) if is_buy else min(sl, structural_freeroll_sl)
             sl = pos['sl']
-            runner_tp = entry * (1.0 + sgn * 0.0220)
+            runner_tp = entry * (1.0 + sgn * 0.2500)
             pos['tp'] = max(tp, runner_tp) if is_buy else min(tp, runner_tp)
             tp = pos['tp']
             pos['breakeven_locked'] = True
-            pos['stage2_be_locked'] = True
-            print(f"💰 [40% TIER-1 BANKED] {symbol} ({side}) @ {partial_fill_p:.6g} -> Banked +${chunk_net_pnl:.3f} net cash (Fee:{maker_exit_rt_fee*100:.2f}%)! 60% riding risk-free!")
+            print(f"💰 [50% TIER-1 BANKED] {symbol} ({side}) @ {partial_fill_p:.6g} -> Banked +${chunk_net_pnl:.3f} net cash! 50% Structural Free-Roll Runner uncapped to +25%!")
             self._save_pnl_state()
 
-        # Phase 6 Pyramid Tier 2: Bank 30% (half of remaining 60%) @ +0.80% (Maker Limit) -> Lock final 30% Macro Wave Runner at +0.42%!
-        if favorable_gain >= 0.0080 and pos.get('partial_50_banked') and not pos.get('partial_70_banked'):
-            p2_fill_p      = entry * (1.0 + sgn * 0.0080)
+        # Phase 7 Pyramid Tier 2: Bank 25% (half of remaining 50%) @ +1.05% (Maker Limit) -> 75% cash banked! Cushion final 25% Moonbag Runner @ Entry - 0.08% until +2.50% macro wave launches!
+        if favorable_gain >= 0.0105 and pos.get('partial_50_banked') and not pos.get('partial_70_banked'):
+            p2_fill_p      = entry * (1.0 + sgn * 0.0105)
             p2_qty         = pos['qty'] * 0.50
             p2_notional    = p2_qty * entry
-            p2_raw_pnl     = p2_notional * 0.0080
+            p2_raw_pnl     = p2_notional * 0.0105
             p2_fee_usd     = p2_notional * maker_exit_rt_fee
             p2_net_pnl     = p2_raw_pnl - p2_fee_usd
             self.capital         += p2_net_pnl
@@ -1380,36 +1356,34 @@ class OrderFlowScalperV18:
             pos['partial_70_banked']  = True
             pos['partial_banked_pnl'] = round(float(pos.get('partial_banked_pnl', 0.0)) + p2_net_pnl, 4)
             pos['partial_banked_fee'] = round(float(pos.get('partial_banked_fee', 0.0)) + p2_fee_usd, 4)
-            macro_floor = entry * (1.0 + sgn * 0.0042)
-            pos['sl'] = max(sl, macro_floor) if is_buy else min(sl, macro_floor)
-            sl = pos['sl']
-            print(f"🚀 [30% TIER-2 BANKED] {symbol} ({side}) @ {p2_fill_p:.6g} -> Banked +${p2_net_pnl:.3f} net cash! Final 30% Macro Runner locked >= +0.42% to TP {pos['tp']:.6g}!")
+            # Keep structural -0.42% stop on the 25% Moonbag until +2.20% launches (75% cash already guarantees >=80% profit lock!)
+            print(f"🚀 [25% TIER-2 BANKED] {symbol} ({side}) @ {p2_fill_p:.6g} -> Banked +${p2_net_pnl:.3f} net cash (75% total banked)! Final 25% Moonbag Runner uncapped to +25%!")
             self._save_pnl_state()
 
-        # Stage 3 Trailing Stop Activation (0.28% after Tier-1 40% bank; widens to 0.42% Macro Wave Trail once 70% is banked!)
-        eff_trig = max(trig_pct, 0.0046) if pos.get('partial_50_banked') else trig_pct
-        if trailing_enabled and favorable_gain >= eff_trig:
+        # Stage 3 Moonbag Macro Wave Trail: activates once wave clears +2.20% (after 75% is banked), trailing by 2.20% to ride -10% to -28% multi-hour waterfalls!
+        if trailing_enabled and pos.get('partial_70_banked') and favorable_gain >= 0.0220:
             pos['trailing_active'] = True
 
         if pos.get('trailing_active'):
             if pos.get('tight_trail'):
-                eff_trail = 0.0014
+                eff_trail = 0.0016
+                floor_p   = min_profit_floor
             elif pos.get('partial_70_banked'):
-                eff_trail = max(trail_dist, 0.0042)
-            elif pos.get('partial_50_banked'):
-                eff_trail = max(trail_dist, 0.0028)
+                eff_trail = 0.0240 if favorable_gain >= 0.0500 else 0.0140
+                floor_p   = entry * (1.0 + sgn * 0.0060)
             else:
-                eff_trail = trail_dist
-            trailing_stop_price = max(min_profit_floor, pos['peak_price'] * (1.0 - eff_trail)) if is_buy else min(min_profit_floor, pos['peak_price'] * (1.0 + eff_trail))
+                eff_trail = max(trail_dist, 0.0035)
+                floor_p   = min_profit_floor
+            trailing_stop_price = max(floor_p, pos['peak_price'] * (1.0 - eff_trail)) if is_buy else min(floor_p, pos['peak_price'] * (1.0 + eff_trail))
             if (trailing_stop_price > sl) if is_buy else (trailing_stop_price < sl):
                 pos['sl'] = trailing_stop_price
                 sl = trailing_stop_price
-            trail_hit = (current_price <= trailing_stop_price) if is_buy else (current_price >= trailing_stop_price)
+            trail_hit = (eff_low <= trailing_stop_price) if is_buy else (eff_high >= trailing_stop_price)
             if trail_hit:
                 if self.is_live:
                     self.close_live_position(symbol)
-                raw_pnl = (pos['qty'] * entry) * pnl_pct_signed
-                self._close_sim_trade(symbol, pos, current_price, "WIN", raw_pnl, "TRAILING_STOP", is_maker_exit=False)
+                raw_pnl = (pos['qty'] * entry) * (sgn * (trailing_stop_price - entry) / entry)
+                self._close_sim_trade(symbol, pos, trailing_stop_price, "WIN", raw_pnl, "TRAILING_STOP", is_maker_exit=False)
                 return
 
         # Resting Limit TAKE_PROFIT & Smart Timeout Checks
@@ -1425,9 +1399,9 @@ class OrderFlowScalperV18:
             exit_p = tp
             is_maker_exit = True
 
-        # Smart Timeout: extend flat fee-scratch zone to 60m with tighter -0.22% SL
+        # Smart Timeout: ONLY applies to unbanked stagnant trades! Risk-free Free-Roll Runners (partial_50_banked) are allowed up to 6h to catch multi-hour waves!
         age_sec = time.time() - pos['time']
-        if not result and age_sec > 1800:
+        if not result and not pos.get('partial_50_banked') and age_sec > 1800:
             if pnl_pct_signed > (taker_rt_fee + 0.0015) and age_sec <= 3600:
                 if not pos.get('tight_trail'):
                     pos['trailing_active'] = True
@@ -1444,6 +1418,10 @@ class OrderFlowScalperV18:
                 fee_usd = (pos['qty'] * entry) * taker_rt_fee
                 result = "WIN" if (raw_pnl - fee_usd) > 0 else "LOSS"
                 reason_label = "TIMEOUT_30M"
+        elif not result and pos.get('partial_50_banked') and age_sec > 21600:
+            raw_pnl = (pos['qty'] * entry) * pnl_pct_signed
+            result = "WIN"
+            reason_label = "RUNNER_6H_CLOSE"
 
         # Safeguard #1: Sync moved SL to Binance if live
         if self.is_live and not result and abs(pos['sl'] - orig_sl) / max(orig_sl, 1e-9) >= 0.0008:

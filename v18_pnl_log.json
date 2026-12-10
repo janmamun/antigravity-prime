@@ -1,31 +1,13 @@
 {
-  "capital": 102.02593798857822,
+  "capital": 102.11810252441465,
   "initial_capital": 100,
-  "total_pnl": 2.026,
-  "total_fees_paid": 6.3804,
-  "total_wins": 219,
+  "total_pnl": 2.1182,
+  "total_fees_paid": 6.4296,
+  "total_wins": 221,
   "total_losses": 228,
-  "win_rate": 49.0,
-  "last_updated": "2026-12-10T02:11:41.527536",
+  "win_rate": 49.2,
+  "last_updated": "2026-12-10T15:29:37.776405",
   "trades": [
-    {
-      "symbol": "SUI/USDT:USDT",
-      "side": "BUY",
-      "entry": 0.7606,
-      "exit": 0.7637,
-      "result": "WIN",
-      "pnl": 0.2175,
-      "timestamp": "2026-08-28T19:25:19.899997"
-    },
-    {
-      "symbol": "LINK/USDT:USDT",
-      "side": "BUY",
-      "entry": 11.778,
-      "exit": 11.733,
-      "result": "LOSS",
-      "pnl": -0.2039,
-      "timestamp": "2026-08-28T19:39:46.310112"
-    },
     {
       "symbol": "PUMP/USDT:USDT",
       "side": "SELL",
@@ -3390,6 +3372,30 @@
       "fee": 0.0245,
       "pnl": -0.1963,
       "timestamp": "2026-12-10T02:11:41.527513"
+    },
+    {
+      "symbol": "INIT/USDT:USDT",
+      "side": "SELL",
+      "entry": 0.15355,
+      "exit": 0.153128,
+      "result": "WIN",
+      "reason": "BREAKEVEN_LOCK+40%BANK",
+      "raw_pnl": 0.07,
+      "fee": 0.0165,
+      "pnl": 0.0535,
+      "timestamp": "2026-12-10T11:31:11.292945"
+    },
+    {
+      "symbol": "AVAX/USDT:USDT",
+      "side": "BUY",
+      "entry": 5.712,
+      "exit": 5.721978,
+      "result": "WIN",
+      "reason": "BREAKEVEN_LOCK",
+      "raw_pnl": 0.0713,
+      "fee": 0.0327,
+      "pnl": 0.0387,
+      "timestamp": "2026-12-10T15:29:37.776300"
     }
   ]
 }
