@@ -1,0 +1,12 @@
+node_modules/
+npm-debug.log*
+.DS_Store
+ios/App/Pods/
+ios/DerivedData/
+android/.gradle/
+android/local.properties
+android/app/build/
+android/build/
+*.keystore
+*.jks
+android/keystore.properties

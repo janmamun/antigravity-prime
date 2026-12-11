@@ -1,4 +1,5 @@
 import os
+import sys
 import json
 import time
 import httpx
@@ -7,7 +8,7 @@ import subprocess
 from datetime import datetime
 from dotenv import load_dotenv
 
-WORKSPACE       = "/Users/mamunjan/.gemini/antigravity/scratch/new_workspace"
+WORKSPACE       = os.getenv("V18_WORKSPACE", os.path.dirname(os.path.abspath(__file__)))
 PNL_FILE        = os.path.join(WORKSPACE, "v18_pnl_log.json")
 POSITIONS_FILE  = os.path.join(WORKSPACE, "v18_active_positions.json")
 COMMANDS_FILE   = os.path.join(WORKSPACE, "v18_commands.json")
@@ -108,19 +109,41 @@ class SovereignAutonomousGuardianV18:
     async def check_and_heal_processes(self):
         engine_ok = self.is_engine_running() and not self.is_engine_stalled()
         dash_ok   = self.is_dashboard_running()
+        is_macos  = (sys.platform == "darwin")
+        py_bin    = os.path.join(WORKSPACE, "venv", "bin", "python3")
+        if not os.path.exists(py_bin):
+            py_bin = sys.executable
 
         if not engine_ok:
             log_guardian("Engine offline or stalled! Auto-restarting run_v18_async.py...")
-            os.system("pkill -9 -f run_v18_async.py 2>/dev/null")
-            time.sleep(1)
-            os.system(f"cd {WORKSPACE} && PYTHONUNBUFFERED=1 nohup /usr/bin/caffeinate -is /usr/sbin/taskpolicy -b {WORKSPACE}/venv/bin/python3 -u {WORKSPACE}/run_v18_async.py >> {LOG_FILE} 2>&1 &")
+            restarted_via_systemd = False
+            if not is_macos and os.getenv("V18_USE_SYSTEMD", "0") == "1":
+                rc = os.system("systemctl is-enabled --quiet sovereign-v18.service 2>/dev/null && sudo -n systemctl restart sovereign-v18.service 2>/dev/null")
+                restarted_via_systemd = (rc == 0)
+
+            if not restarted_via_systemd:
+                os.system("pkill -9 -f run_v18_async.py 2>/dev/null")
+                time.sleep(1)
+                if is_macos:
+                    cmd = (
+                        f"cd {WORKSPACE} && PYTHONUNBUFFERED=1 nohup "
+                        f"/usr/bin/caffeinate -is /usr/sbin/taskpolicy -b "
+                        f"{py_bin} -u {WORKSPACE}/run_v18_async.py >> {LOG_FILE} 2>&1 &"
+                    )
+                else:
+                    cmd = (
+                        f"cd {WORKSPACE} && PYTHONUNBUFFERED=1 nohup "
+                        f"{py_bin} -u {WORKSPACE}/run_v18_async.py >> {LOG_FILE} 2>&1 &"
+                    )
+                os.system(cmd)
             await self.send_telegram("🛡️ *V18 GUARDIAN AUTO-HEAL*\nEngine process was restarted automatically.")
 
-        if not dash_ok:
+        streamlit_bin = os.path.join(WORKSPACE, "venv", "bin", "streamlit")
+        if not dash_ok and os.getenv("V18_DISABLE_STREAMLIT", "0") != "1" and os.path.exists(streamlit_bin):
             log_guardian("Dashboard offline! Auto-restarting dashboard_v18.py on port 8506...")
             os.system("pkill -9 -f dashboard_v18.py 2>/dev/null")
             time.sleep(1)
-            os.system(f"cd {WORKSPACE} && PYTHONUNBUFFERED=1 nohup {WORKSPACE}/venv/bin/streamlit run {WORKSPACE}/dashboard_v18.py --server.port 8506 --server.address 0.0.0.0 --server.headless true >> {WORKSPACE}/dashboard_v18.log 2>&1 &")
+            os.system(f"cd {WORKSPACE} && PYTHONUNBUFFERED=1 nohup {streamlit_bin} run {WORKSPACE}/dashboard_v18.py --server.port 8506 --server.address 0.0.0.0 --server.headless true >> {WORKSPACE}/dashboard_v18.log 2>&1 &")
 
         # Low-battery iPhone warning if unplugged and battery < 20%
         try:
@@ -225,7 +248,9 @@ class SovereignAutonomousGuardianV18:
         losses   = int(pnl_data.get("total_losses", 0))
         upnl     = sum(float(p.get("unrealized_pnl", 0.0)) for p in pos_map.values())
         eng_str  = "🟢 ACTIVE" if self.is_engine_running() else "🔴 OFFLINE"
-        batt_str = "⚡ Plugged In"
+        mode_str = "LIVE MODE" if cfg.get("live_mode", False) else "SIM MODE"
+        host_lbl = "Mac" if sys.platform == "darwin" else "Cloud"
+        batt_str = "⚡ Plugged In" if sys.platform == "darwin" else "☁️ 24/7 VPS"
         try:
             import psutil
             b = psutil.sensors_battery()
@@ -242,7 +267,7 @@ class SovereignAutonomousGuardianV18:
         return (
             f"🦅 *x.ANTIGRAVITY V18 STATUS*\n"
             f"━━━━━━━━━━━━━━━\n"
-            f"• *Engine:* {eng_str} (`SIM MODE`) | *Mac:* {batt_str}\n"
+            f"• *Engine:* {eng_str} (`{mode_str}`) | *{host_lbl}:* {batt_str}\n"
             f"• *Wallet:* `${cap:.2f}` (`{((cap-init_c)/init_c*100):+.2f}%`)\n"
             f"• *Unrealized PnL:* `${upnl:+.3f}`\n"
             f"• *Win Rate:* `{wr:.1f}%` (`{wins}W / {losses}L`)\n"

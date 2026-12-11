@@ -1,0 +1,29 @@
+[Unit]
+Description=Sovereign V18 Mobile Mission-Control FastAPI & PWA Server (:8580)
+After=network-online.target sovereign-v18.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=sovereign
+Group=sovereign
+WorkingDirectory=/opt/sovereign-v18
+Environment="PYTHONUNBUFFERED=1"
+Environment="V18_WORKSPACE=/opt/sovereign-v18"
+EnvironmentFile=-/opt/sovereign-v18/.env
+ExecStart=/opt/sovereign-v18/venv/bin/uvicorn v18_mobile_api:app --host 0.0.0.0 --port 8580 --workers 1 --proxy-headers
+StandardOutput=append:/opt/sovereign-v18/v18_mobile_api.log
+StandardError=append:/opt/sovereign-v18/v18_mobile_api.log
+Restart=always
+RestartSec=5
+KillSignal=SIGINT
+TimeoutStopSec=15
+LimitNOFILE=65535
+
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target

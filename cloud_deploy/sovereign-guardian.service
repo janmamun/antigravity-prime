@@ -1,0 +1,27 @@
+[Unit]
+Description=Sovereign V18 Autonomous Self-Healing Guardian & Telegram Optimizer
+After=network-online.target sovereign-v18.service
+Wants=network-online.target sovereign-v18.service
+
+[Service]
+Type=simple
+User=sovereign
+Group=sovereign
+WorkingDirectory=/opt/sovereign-v18
+Environment="PYTHONUNBUFFERED=1"
+Environment="V18_WORKSPACE=/opt/sovereign-v18"
+Environment="V18_USE_SYSTEMD=1"
+Environment="V18_DISABLE_STREAMLIT=1"
+EnvironmentFile=-/opt/sovereign-v18/.env
+ExecStart=/opt/sovereign-v18/venv/bin/python3 -u /opt/sovereign-v18/v18_autonomous_guardian.py
+StandardOutput=append:/opt/sovereign-v18/v18_guardian.log
+StandardError=append:/opt/sovereign-v18/v18_guardian.log
+Restart=always
+RestartSec=10
+KillSignal=SIGINT
+TimeoutStopSec=15
+LimitNOFILE=65535
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

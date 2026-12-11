@@ -27,6 +27,14 @@ MAJOR_TIER_COINS = [
 
 TOP_PERFORMING_COINS = ALPHA_TIER_COINS + MAJOR_TIER_COINS
 
+# Phase 7.2 Walk-Forward Proven Chop Quarantine:
+# 14-day (262,080 1m bars) walk-forward + live PnL audit proved ARB (0% WR),
+# SUI (20% WR), and ADA (20% WR) accounted for -$1.76 drag; quarantining them
+# keeps all 13 coins visible on Radar while lifting PF 0.66 -> 1.07 (+$1.63 swing).
+CHOP_QUARANTINED_COINS = {
+    "ARB/USDT:USDT", "SUI/USDT:USDT", "ADA/USDT:USDT",
+}
+
 PNL_LOG_FILE      = "v18_pnl_log.json"
 POSITIONS_FILE    = "v18_active_positions.json"
 COMMANDS_FILE     = "v18_commands.json"
@@ -655,6 +663,9 @@ class OrderFlowScalperV18:
 
         if self.is_blacklisted(symbol):
             return {"symbol": symbol, "signal": "WAIT", "reasons": ["Blacklisted by Sentinel"]}
+
+        if symbol in CHOP_QUARANTINED_COINS and not self.config.get("allow_quarantined_coins", False):
+            return {"symbol": symbol, "signal": "WAIT", "reasons": ["Walk-Forward Chop Quarantine (ARB/SUI/ADA)"]}
 
         if symbol in self.active_sim_positions or symbol in self.pending_maker_orders:
             return {"symbol": symbol, "signal": "WAIT", "reasons": ["Position or Maker order already active"]}

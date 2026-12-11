@@ -1,0 +1,50 @@
+{
+  "appId": "com.antigravity.sovereignv18",
+  "appName": "Antigravity V18",
+  "webDir": "www",
+  "backgroundColor": "#05070d",
+  "server": {
+    "androidScheme": "http",
+    "iosScheme": "capacitor",
+    "cleartext": true,
+    "allowNavigation": [
+      "127.0.0.1",
+      "localhost",
+      "192.168.*.*",
+      "10.*.*.*",
+      "172.16.*.*",
+      "*"
+    ]
+  },
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#05070d",
+    "preferredContentMode": "mobile",
+    "allowsLinkPreview": false,
+    "scrollEnabled": true
+  },
+  "android": {
+    "backgroundColor": "#05070d",
+    "allowMixedContent": true,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 1200,
+      "launchAutoHide": true,
+      "launchFadeOutDuration": 250,
+      "backgroundColor": "#05070d",
+      "androidSplashResourceName": "splash",
+      "androidScaleType": "CENTER_CROP",
+      "showSpinner": false,
+      "splashFullScreen": true,
+      "splashImmersive": true
+    },
+    "StatusBar": {
+      "style": "DARK",
+      "backgroundColor": "#05070d",
+      "overlaysWebView": true
+    }
+  }
+}

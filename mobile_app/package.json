@@ -1,0 +1,31 @@
+{
+  "name": "antigravity-v18-mobile",
+  "version": "18.0.0",
+  "description": "Antigravity V18 Sovereign Mobile Trading & Mission Control (Capacitor iOS/Android + Standalone PWA)",
+  "private": true,
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "cap:sync": "cap sync",
+    "cap:copy": "cap copy",
+    "cap:add:ios": "cap add ios",
+    "cap:add:android": "cap add android",
+    "ios:open": "cap open ios",
+    "android:open": "cap open android",
+    "android:apk:debug": "cd android && ./gradlew assembleDebug",
+    "android:apk:release": "cd android && ./gradlew assembleRelease",
+    "android:aab:release": "cd android && ./gradlew bundleRelease",
+    "apply:native-configs": "cp -f PrivacyInfo.xcprivacy ios/App/App/PrivacyInfo.xcprivacy && mkdir -p android/app/src/main/res/xml && cp -f network_security_config.xml android/app/src/main/res/xml/network_security_config.xml"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.0.0",
+    "@capacitor/core": "^7.0.0",
+    "@capacitor/ios": "^7.0.0",
+    "@capacitor/splash-screen": "^7.0.0",
+    "@capacitor/status-bar": "^7.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.0.0"
+  }
+}

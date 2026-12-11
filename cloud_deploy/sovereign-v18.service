@@ -1,0 +1,29 @@
+[Unit]
+Description=Sovereign V18 Golden Era + OrderFlow Async Trading Engine
+After=network-online.target chrony.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=sovereign
+Group=sovereign
+WorkingDirectory=/opt/sovereign-v18
+Environment="PYTHONUNBUFFERED=1"
+Environment="V18_WORKSPACE=/opt/sovereign-v18"
+EnvironmentFile=-/opt/sovereign-v18/.env
+ExecStart=/opt/sovereign-v18/venv/bin/python3 -u /opt/sovereign-v18/run_v18_async.py
+StandardOutput=append:/opt/sovereign-v18/v18_fresh.log
+StandardError=append:/opt/sovereign-v18/v18_fresh.log
+Restart=always
+RestartSec=5
+KillSignal=SIGINT
+TimeoutStopSec=20
+LimitNOFILE=65535
+
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target
