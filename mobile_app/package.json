@@ -16,7 +16,9 @@
     "android:apk:debug": "cd android && ./gradlew assembleDebug",
     "android:apk:release": "cd android && ./gradlew assembleRelease",
     "android:aab:release": "cd android && ./gradlew bundleRelease",
-    "apply:native-configs": "cp -f PrivacyInfo.xcprivacy ios/App/App/PrivacyInfo.xcprivacy && mkdir -p android/app/src/main/res/xml && cp -f network_security_config.xml android/app/src/main/res/xml/network_security_config.xml"
+    "apply:native-configs": "cp -f PrivacyInfo.xcprivacy ios/App/App/PrivacyInfo.xcprivacy && cp -f www/assets/icon-1024.png ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png && mkdir -p android/app/src/main/res/xml && cp -f network_security_config.xml android/app/src/main/res/xml/network_security_config.xml",
+    "ios:preflight": "./publish_app_store.sh --preflight",
+    "ios:publish": "./publish_app_store.sh"
   },
   "dependencies": {
     "@capacitor/android": "^7.0.0",

@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#05070B" />
+  <title>Support &amp; Documentation — Antigravity V18</title>
+  <link rel="icon" type="image/svg+xml" href="./assets/icon.svg" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="ambient-canvas" aria-hidden="true"></div>
+  <main class="app-shell" style="padding-top: calc(var(--safe-top) + 24px); padding-bottom: 48px;">
+    <section class="screen-view active">
+      <div class="glass-card hero-card">
+        <div class="card-header">
+          <span class="eyebrow">DOCUMENTATION &amp; SUPPORT</span>
+          <a href="./index.html#launch" class="tag-pill maker" style="text-decoration:none">← BACK TO APP</a>
+        </div>
+        <h1 class="screen-title" style="margin-bottom:6px">Antigravity V18 Support</h1>
+        <div class="screen-subtitle">Self-Hosted Node Telemetry &amp; Remote Administration Console</div>
+      </div>
+
+      <div class="glass-card">
+        <div class="eyebrow" style="margin-bottom:8px">QUICK CONNECT GUIDE</div>
+        <ol style="color:var(--text-secondary);padding-left:18px;margin:0;display:flex;flex-direction:column;gap:8px">
+          <li>Start your self-hosted V18 backend daemon (`./start_mobile_stack.sh`) on your local workstation or Ubuntu 24.04 VPS (default port `:8580`, or behind Caddy TLS `https://`).</li>
+          <li>Open <strong>Antigravity V18</strong> → <strong>Launch</strong> tab.</li>
+          <li>Enter your V18 Mobile API Base URL (e.g. `https://v18.yourdomain.com` or `http://192.168.x.x:8580`) and optional `X-App-Pin`.</li>
+          <li>Tap <strong>Connect &amp; Verify Endpoint</strong> to stream real-time 2-second WebSocket telemetry across Pulse, Positions, Radar, and Ledger.</li>
+        </ol>
+      </div>
+
+      <div class="glass-card">
+        <div class="eyebrow" style="margin-bottom:8px">SIMULATION SHIELD SAFETY</div>
+        <p style="color:var(--text-secondary);margin:0">
+          By default, all V18 nodes operate with <strong>Simulation Shield (`live_mode: false`)</strong> locked, ensuring 100% risk-free paper simulation and walk-forward validation.
+        </p>
+      </div>
+
+      <div class="glass-card">
+        <div class="eyebrow" style="margin-bottom:8px">SUPPORT CHANNELS</div>
+        <p style="color:var(--text-secondary);margin:0">
+          Repository &amp; Issue Tracker: <span class="mono text-cyan">https://github.com/janmamun/antigravity-prime</span><br />
+          Privacy Policy: <a href="./privacy.html" style="color:var(--neon-cyan)">View Privacy Policy</a>
+        </p>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

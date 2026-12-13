@@ -402,6 +402,7 @@ class OrderFlowScalperV18:
                         "price": price,
                         "custom_tp": tp if tp > 0 else None,
                         "custom_sl": sl if sl > 0 else None,
+                        "strategy": "MANUAL",
                         "reasons": ["👤 MANUAL COMMAND CONSOLE ENTRY"]
                     }
                     self.execute_scalp(sig_data)
@@ -1499,6 +1500,19 @@ class OrderFlowScalperV18:
             self._close_sim_trade(symbol, pos, sl, res_lbl, raw_pnl, rsn_lbl, is_maker_exit=False)
             return
 
+        # Manual (app / console) trades: the user's own TP/SL are authoritative.
+        # No 50/25/25 ladder, no 30m timeout, tagged MANUAL so they never pollute Phase 8 statistics.
+        if pos.get("strategy") == "MANUAL":
+            tp_hit = (eff_high >= tp) if is_buy else (eff_low <= tp)
+            if tp_hit:
+                if self.is_live:
+                    self.close_live_position(symbol)
+                raw_pnl = (pos['qty'] * entry) * (sgn * (tp - entry) / entry)
+                self._close_sim_trade(symbol, pos, tp, "WIN", raw_pnl, "MANUAL_TP", is_maker_exit=True)
+                return
+            self._save_active_positions()
+            return
+
         # Phase 8 Dedicated 15m Institutional Trend-Pullback Manager (Exact Walk-Forward Parity)
         if pos.get("strategy") == "15M_PULLBACK":
             tp_hit = (eff_high >= tp) if is_buy else (eff_low <= tp)
@@ -1751,6 +1765,7 @@ class OrderFlowScalperV18:
             "raw_pnl":   round(total_raw, 4),
             "fee":       round(total_fee, 4),
             "pnl":       round(net_pnl, 4),
+            "strategy":  pos.get("strategy", "1M_ORDERFLOW"),
             "timestamp": datetime.now().isoformat()
         })
         self._save_pnl_state()

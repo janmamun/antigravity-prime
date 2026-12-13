@@ -237,6 +237,37 @@ class SovereignAutonomousGuardianV18:
                 json.dump(ms_state, f, indent=2)
             log_guardian(f"20-Trade Milestone Reached! {w_all}W/{l_all}L ({wr_all:.1f}% WR), Net ${net_all:+.4f}, Wallet ${cap:.2f}")
 
+        # Phase 8 Graduation Scorecard: counts ONLY 15m engine trades (manual / legacy 1m trades excluded)
+        p8_trades = [t for t in trades if t.get("strategy") == "15M_PULLBACK"]
+        ms_state = load_json_safe(MILESTONE_FILE, {})
+        if len(p8_trades) >= 20 and not ms_state.get("phase8_20_trades_notified"):
+            pnls = [float(t.get("pnl", 0)) for t in p8_trades]
+            gp = sum(x for x in pnls if x > 0)
+            gl = abs(sum(x for x in pnls if x <= 0))
+            pf = (gp / gl) if gl > 1e-9 else 99.9
+            w8 = sum(1 for x in pnls if x > 0)
+            net8 = sum(pnls)
+            cap = float(pnl_data.get("capital", 100.0))
+            verdict = "✅ PASSES graduation gate (PF >= 1.35)" if pf >= 1.35 and net8 > 0 else "⏳ Below gate (need PF >= 1.35 & net > 0) — keep SIM running"
+            ms_msg = (
+                f"🏁 *PHASE 8 — 20 LIVE SIM TRADES COMPLETE*\n"
+                f"━━━━━━━━━━━━━━━\n"
+                f"• *Record:* `{w8}W / {len(p8_trades) - w8}L` (`{w8 / len(p8_trades) * 100:.1f}% WR`)\n"
+                f"• *Profit Factor:* `{pf:.2f}` | *Net:* `${net8:+.4f}`\n"
+                f"• *Wallet:* `${cap:.2f}`\n"
+                f"• {verdict}\n"
+                f"━━━━━━━━━━━━━━━\n"
+                f"Ask Antigravity for the go-live review when ready."
+            )
+            sent_ok = await self.send_telegram(ms_msg)
+            ms_state["phase8_20_trades_notified"] = True
+            ms_state["phase8_record"] = f"{w8}W/{len(p8_trades) - w8}L PF {pf:.2f} net ${net8:+.4f}"
+            ms_state["phase8_completed_at"] = datetime.now().isoformat()
+            ms_state["phase8_telegram_sent"] = bool(sent_ok)
+            with open(MILESTONE_FILE, "w") as f:
+                json.dump(ms_state, f, indent=2)
+            log_guardian(f"Phase 8 20-Trade Milestone: {w8}W/{len(p8_trades) - w8}L PF {pf:.2f} Net ${net8:+.4f}")
+
     def format_status_report(self) -> str:
         pnl_data = load_json_safe(PNL_FILE, {})
         pos_map  = load_json_safe(POSITIONS_FILE, {})

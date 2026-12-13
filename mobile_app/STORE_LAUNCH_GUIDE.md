@@ -158,6 +158,38 @@ Apple App Review Guideline **3.1.5(iii)** restricts apps that directly broker cr
    - **Internal Testing** builds become installable **immediately** via the Apple TestFlight iPhone app for up to 100 team members (zero App Review wait!).
    - When ready for public listing, submit the same verified TestFlight build under the **App Store** tab.
 
+### 2.6 Automated One-Command CLI & Cloud GitHub Actions Publishing (Ready Out-of-the-Box)
+
+All App Store submission assets are pre-built and pre-wired inside `mobile_app/`:
+- **1024×1024 24-bit RGB AppIcon (no alpha)** installed at `ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png` & `www/assets/icon-1024.png`.
+- **Dark `#05070B` OLED Launch Splash** installed in `Splash.imageset` & `LaunchScreen.storyboard`.
+- **`PrivacyInfo.xcprivacy`** linked directly inside `ios/App/App.xcodeproj/project.pbxproj` (`Copy Bundle Resources`).
+- **5× Official 6.7" iPhone Screenshots (`1290×2796` RGB PNG)** in `mobile_app/app_store_kit/screenshots_6.7_1290x2796/`.
+- **Copy-Paste Listing Sheet** in `mobile_app/app_store_kit/APP_STORE_METADATA.md` + hosted `www/privacy.html` & `www/support.html`.
+
+#### Option A — Local One-Command CLI Upload (`publish_app_store.sh`)
+Once Xcode 16+ is installed from the Mac App Store:
+```bash
+cd /Users/mamunjan/.gemini/antigravity/scratch/new_workspace/mobile_app
+./publish_app_store.sh --preflight
+
+# Full Archive + Export .ipa + Upload to App Store Connect / TestFlight:
+APPLE_TEAM_ID="YOUR10CHARID" \
+ASC_KEY_ID="YOURKEYID" \
+ASC_ISSUER_ID="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" \
+./publish_app_store.sh --build-number 1
+```
+
+#### Option B — Zero Local Xcode Download (Cloud macOS GitHub Actions Builder)
+If you prefer not to install the 12 GB Xcode app locally, `.github/workflows/ios-appstore-publish.yml` builds, signs, archives, and uploads the `.ipa` on GitHub's hosted `macos-15` (Xcode 16) runner:
+1. Add repository secrets on GitHub (`Settings → Secrets and variables → Actions`):
+   - `APPLE_TEAM_ID` — 10-character Apple Developer Team ID
+   - `BUILD_CERTIFICATE_BASE64` — `base64 -i Certificates.p12 | pbcopy` (Apple Distribution `.p12`)
+   - `P12_PASSWORD` — password used when exporting `Certificates.p12`
+   - `BUILD_PROVISION_PROFILE_BASE64` — `base64 -i AntigravityV18_AppStore.mobileprovision | pbcopy`
+   - `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_PRIVATE_KEY_P8` — App Store Connect API Key (`.p8` contents)
+2. Go to **GitHub → Actions → Publish iOS App to App Store Connect & TestFlight → Run workflow**.
+
 ---
 
 ## 3. Native Android APK & Google Play Launch

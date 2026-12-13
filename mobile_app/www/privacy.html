@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#05070B" />
+  <title>Privacy Policy — Antigravity V18</title>
+  <link rel="icon" type="image/svg+xml" href="./assets/icon.svg" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="ambient-canvas" aria-hidden="true"></div>
+  <main class="app-shell" style="padding-top: calc(var(--safe-top) + 24px); padding-bottom: 48px;">
+    <section class="screen-view active">
+      <div class="glass-card hero-card">
+        <div class="card-header">
+          <span class="eyebrow">LEGAL &amp; APP STORE COMPLIANCE</span>
+          <a href="./index.html#launch" class="tag-pill maker" style="text-decoration:none">← BACK TO APP</a>
+        </div>
+        <h1 class="screen-title" style="margin-bottom:6px">Privacy Policy</h1>
+        <div class="screen-subtitle">Antigravity V18 (`com.antigravity.sovereignv18`) • Effective December 2026</div>
+      </div>
+
+      <div class="glass-card">
+        <div class="eyebrow" style="margin-bottom:8px">1. ZERO DATA COLLECTION &amp; SELF-HOSTED ARCHITECTURE</div>
+        <p style="color:var(--text-secondary);margin:0 0 12px">
+          <strong>Antigravity V18</strong> is a self-hosted server telemetry dashboard and remote administration companion client. We do <strong>not</strong> collect, transmit, store, sell, or monetize any personal data, analytics, identifiers, financial credentials, or usage telemetry on third-party developer servers.
+        </p>
+        <p style="color:var(--text-secondary);margin:0">
+          All network requests (`HTTPS`/`HTTP` and `WSS`/`WS`) flow strictly and directly between your mobile device and the self-hosted V18 server endpoint URL that you explicitly configure in the Launch &amp; Control screen.
+        </p>
+      </div>
+
+      <div class="glass-card">
+        <div class="eyebrow" style="margin-bottom:8px">2. ON-DEVICE LOCAL STORAGE</div>
+        <p style="color:var(--text-secondary);margin:0">
+          The app stores only your configured server URL, optional `X-App-Pin` authentication header, UI safety checklist state, and a local offline telemetry cache inside your device's sandboxed storage (`localStorage` / `UserDefaults`). This data never leaves your device except when authenticating directly with your own configured server node.
+        </p>
+      </div>
+
+      <div class="glass-card">
+        <div class="eyebrow" style="margin-bottom:8px">3. NON-CUSTODIAL INFRASTRUCTURE TOOL</div>
+        <p style="color:var(--text-secondary);margin:0">
+          Antigravity V18 never requests, stores, or transmits exchange API keys, private cryptographic keys, bank credentials, or customer funds. No third-party advertising SDKs, tracking pixels, or cross-app identifiers (`NSPrivacyTracking = false`) are included in the binary.
+        </p>
+      </div>
+
+      <div class="glass-card">
+        <div class="eyebrow" style="margin-bottom:8px">4. CONTACT &amp; SUPPORT</div>
+        <p style="color:var(--text-secondary);margin:0">
+          For privacy questions or support inquiries, visit the <a href="./support.html" style="color:var(--neon-cyan)">Antigravity V18 Support Center</a> or open an issue on the project repository (`github.com/janmamun/antigravity-prime`).
+        </p>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

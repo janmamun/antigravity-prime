@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#05070B" />
+  <meta name="theme-color" content="#06080C" />
   <meta name="color-scheme" content="dark" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -18,10 +18,10 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png" />
   <link rel="apple-touch-icon" sizes="192x192" href="./assets/icon-192.png" />
 
-  <!-- Progressive Typography Enhancement (Zero blocking; full native SF Pro / system fallback offline) -->
+  <!-- 2027 Editorial & Quantitative Fintech Font Suite -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
 
   <link rel="stylesheet" href="./styles.css" />
 </head>
@@ -29,37 +29,57 @@
   <div class="ambient-canvas" aria-hidden="true"></div>
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
-  <!-- ── Dynamic Island Safe-Area Floating Header ─────────────────────────── -->
+  <!-- ── Dynamic Island Header + Binance-Style Live Market Ticker Tape ────── -->
   <header class="top-header">
     <div class="header-capsule">
       <div class="brand-cluster">
         <img src="./assets/icon.svg" alt="V18 Crest" class="brand-icon" />
         <div class="brand-titles">
           <div class="brand-name">x.<span>ANTIGRAVITY</span></div>
-          <div class="brand-sub">PRIME V18 // QUANT</div>
+          <div class="brand-sub" id="headerLoopSub">PRIME V18 // QUANT</div>
         </div>
       </div>
+
       <div class="header-pills">
+        <!-- 1-Tap LITE / PRO Experience Switch -->
+        <div id="btnUxModeToggle" class="ux-mode-toggle" role="button" tabindex="0" title="Switch between Lite & Pro view">
+          <span class="ux-mode-opt" data-ux="lite">LITE</span>
+          <span class="ux-mode-opt active" data-ux="pro">PRO</span>
+        </div>
+
         <div id="connPill" class="conn-pill">
           <span class="pulse-dot"></span>
-          <span id="connText">SYNCING</span>
+          <span id="connText">SYNC</span>
         </div>
-        <div id="modePill" class="mode-pill sim">SIM SHIELD</div>
+        <div id="modePill" class="mode-pill sim">SIM</div>
       </div>
     </div>
+
+    <!-- Live Horizontal Price & OrderFlow Spike Ribbon -->
+    <div id="liveTickerRibbon" class="ticker-ribbon" aria-label="Live Market Ticker"></div>
   </header>
 
   <main class="app-shell">
     <!-- ═════════════════════════════════════════════════════════════════════
-         TAB 1: PULSE (HOME MISSION CONTROL)
+         TAB 1: PULSE (PORTFOLIO OVERVIEW & MISSION CONTROL)
          ═════════════════════════════════════════════════════════════════════ -->
     <section id="screen-pulse" class="screen-view active" aria-label="Pulse">
-      <!-- Total Equity Hero Card -->
+      <!-- VIP Portfolio Hero Card -->
       <div class="glass-card hero-card">
-        <div class="card-header">
-          <span class="eyebrow">TOTAL PORTFOLIO EQUITY</span>
-          <button id="btnManualSync" class="icon-btn" title="Force Telemetry Sync" aria-label="Sync">
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <div class="hero-balance-top">
+          <div class="balance-label-row">
+            <span>Est. Total Equity</span>
+            <button id="btnBalanceMask" class="eye-btn" type="button" title="Hide or show balances" aria-label="Toggle balance privacy">
+              <svg id="eyeIconSvg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+              </svg>
+            </button>
+            <button id="btnCurrencyUnit" class="unit-pill" type="button" title="Toggle USDT / BTC equivalent">USDT ▾</button>
+          </div>
+
+          <button id="btnManualSync" class="icon-btn" type="button" title="Refresh live telemetry" aria-label="Sync">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
               <path d="M3 3v5h5" />
               <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
@@ -69,86 +89,163 @@
         </div>
 
         <div class="hero-equity-row">
-          <div id="heroEquityVal" class="hero-equity-value">$102.16</div>
-          <div id="heroRoiBadge" class="roi-badge pos">+2.16%</div>
+          <div id="heroEquityVal" class="hero-equity-value">$101<span class="cents">.96</span></div>
+          <div id="heroRoiBadge" class="roi-badge pos">+1.96%</div>
+        </div>
+
+        <!-- Friendly Plain-English Coach Strip (Visible in LITE mode) -->
+        <div id="liteCoachBanner" class="lite-coach-banner lite-only">
+          <span style="font-size:18px">🛡️</span>
+          <div id="liteCoachText">
+            <strong>Simulation Shield Active:</strong> Your account is 100% risk-free and currently up <strong>+$1.96</strong> while scanning 13 markets.
+          </div>
         </div>
 
         <div class="hero-sub-pills">
           <div class="sub-stat-box">
             <div class="sub-stat-label">Wallet Cash</div>
-            <div id="heroWalletVal" class="sub-stat-val">$102.06</div>
+            <div id="heroWalletVal" class="sub-stat-val">$101.96</div>
           </div>
           <div class="sub-stat-box">
-            <div class="sub-stat-label">Live uPnL</div>
-            <div id="heroUpnlVal" class="sub-stat-val text-pos">+$0.10</div>
+            <div class="sub-stat-label">Open uPnL</div>
+            <div id="heroUpnlVal" class="sub-stat-val text-pos">+$0.00</div>
           </div>
           <div class="sub-stat-box">
-            <div class="sub-stat-label">Realized Net</div>
-            <div id="heroRealizedVal" class="sub-stat-val text-pos">+$2.06</div>
+            <div class="sub-stat-label">Net Profit</div>
+            <div id="heroRealizedVal" class="sub-stat-val text-pos">+$1.96</div>
           </div>
+        </div>
+
+        <!-- Binance-Style 4-Action Quick Launcher Dock -->
+        <div class="quick-actions-dock">
+          <button type="button" class="qa-item" id="qaQuickTrade">
+            <span class="qa-orb">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+            </span>
+            <span class="qa-lbl">Quick Trade</span>
+          </button>
+
+          <button type="button" class="qa-item" data-goto-tab="radar">
+            <span class="qa-orb">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="4"></circle><line x1="21.17" y1="8" x2="12" y2="8"></line></svg>
+            </span>
+            <span class="qa-lbl">Markets</span>
+          </button>
+
+          <button type="button" class="qa-item" id="qaLiveConsole">
+            <span class="qa-orb">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="4 17 10 11 4 5"></polyline><line x1="12" y1="19" x2="20" y2="19"></line></svg>
+            </span>
+            <span class="qa-lbl">Engine Log</span>
+          </button>
+
+          <button type="button" class="qa-item" data-goto-tab="launch">
+            <span class="qa-orb">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+            </span>
+            <span class="qa-lbl">Risk Guard</span>
+          </button>
         </div>
       </div>
 
-      <!-- Interactive Canvas Equity Curve -->
+      <!-- Dual-Mode Interactive Portfolio Chart (Equity Curve + Trade PnL Bars) -->
       <div class="glass-card">
         <div class="chart-toolbar">
-          <span class="eyebrow">EQUITY TRAJECTORY</span>
+          <div class="seg-pills" id="chartTypeGroup">
+            <button class="seg-btn active" data-ctype="curve" type="button">Equity</button>
+            <button class="seg-btn" data-ctype="bars" type="button">PnL Bars</button>
+          </div>
           <div class="seg-pills" id="chartRangeGroup">
-            <button class="seg-btn active" data-range="50">50T</button>
-            <button class="seg-btn" data-range="150">150T</button>
-            <button class="seg-btn" data-range="all">ALL</button>
+            <button class="seg-btn" data-range="25" type="button">25T</button>
+            <button class="seg-btn active" data-range="50" type="button">50T</button>
+            <button class="seg-btn" data-range="150" type="button">150T</button>
+            <button class="seg-btn" data-range="all" type="button">ALL</button>
           </div>
         </div>
         <div id="chartScrubReadout" class="chart-scrub-readout">
-          <span id="scrubLabel">Touch curve to inspect trade equity</span>
-          <span id="scrubDelta" class="text-pos">Base $100.00</span>
+          <span id="scrubLabel">Drag across chart to inspect trade history</span>
+          <span id="scrubDelta" class="text-gold">Base $100.00</span>
         </div>
         <div class="canvas-wrap">
           <canvas id="equityCanvas"></canvas>
         </div>
       </div>
 
-      <!-- 2x2 Bento KPI Grid -->
+      <!-- 2x2 Bento KPI Analytics Grid -->
       <div class="bento-grid-2">
         <div class="bento-tile">
-          <div class="bento-label">Win Rate</div>
-          <div id="kpiWinRate" class="bento-value">49.2%</div>
+          <div class="bento-label">
+            <span>Win Rate</span>
+            <button type="button" class="help-dot" data-explain="winrate" aria-label="Explain Win Rate">?</button>
+          </div>
+          <div id="kpiWinRate" class="bento-value">49.1%</div>
           <div class="bento-meta">
-            <span id="kpiWinLossCount">222W / 229L</span>
-            <span id="kpiTradesTotal">451T</span>
+            <span id="kpiWinLossCount">222W / 230L</span>
+            <span id="kpiRecentWr" class="text-pos">L50: 58%</span>
           </div>
           <div class="mini-split-bar">
-            <div id="kpiWinBar" class="mini-split-fill" style="width: 49.2%"></div>
+            <div id="kpiWinBar" class="mini-split-fill" style="width: 49.1%"></div>
           </div>
         </div>
 
         <div class="bento-tile">
-          <div class="bento-label">Profit Factor</div>
-          <div id="kpiProfitFactor" class="bento-value text-pos">1.24x</div>
+          <div class="bento-label">
+            <span>Profit Factor</span>
+            <button type="button" class="help-dot" data-explain="pf" aria-label="Explain Profit Factor">?</button>
+          </div>
+          <div id="kpiProfitFactor" class="bento-value text-pos">1.08x</div>
           <div class="bento-meta">
-            <span id="kpiAvgEdge">Asymmetric R:R</span>
-            <span class="text-pos">EDGE</span>
+            <span id="kpiTradesTotal">452 Trades</span>
+            <span class="text-gold">EDGE</span>
           </div>
           <div class="mini-split-bar">
-            <div id="kpiPfBar" class="mini-split-fill" style="width: 68%"></div>
+            <div id="kpiPfBar" class="mini-split-fill" style="width: 62%"></div>
           </div>
         </div>
 
         <div class="bento-tile">
-          <div class="bento-label">Fee Efficiency</div>
-          <div class="bento-value text-cyan">0.02%</div>
+          <div class="bento-label">
+            <span>Maker Fee Edge</span>
+            <button type="button" class="help-dot" data-explain="maker" aria-label="Explain Maker Fee">?</button>
+          </div>
+          <div class="bento-value text-gold">0.02%</div>
           <div class="bento-meta">
-            <span>Post-Only Maker</span>
-            <span id="kpiTotalFees">$6.49</span>
+            <span>50% Fee Cut</span>
+            <span id="kpiTotalFees">$6.51 Paid</span>
           </div>
         </div>
 
         <div class="bento-tile">
-          <div class="bento-label">Risk Shield</div>
-          <div id="kpiSlots" class="bento-value">1 / 3</div>
+          <div class="bento-label">
+            <span>Risk &amp; Slots</span>
+            <button type="button" class="help-dot" data-explain="dd" aria-label="Explain Circuit Breaker">?</button>
+          </div>
+          <div id="kpiSlots" class="bento-value">0 / 3</div>
           <div class="bento-meta">
-            <span id="kpiLeverage">5x Isolated</span>
-            <span id="kpiDdCap" class="text-amber">5% DD Cap</span>
+            <span id="kpiLeverage">5x Perp</span>
+            <span id="kpiDdCap" class="text-pos">DD 0.0%/5%</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pro-Only Gross -> Fee -> Net Profit Waterfall Card -->
+      <div class="glass-card pro-only">
+        <div class="card-header" style="margin-bottom:6px">
+          <span class="eyebrow">PROFIT RETENTION &amp; FEE WATERFALL</span>
+          <span id="peakEquityTag" class="tag-pill maker">PEAK $102.06</span>
+        </div>
+        <div class="fee-waterfall-bar">
+          <div class="sub-stat-box">
+            <div class="sub-stat-label">Gross Generated</div>
+            <div id="wfGrossVal" class="sub-stat-val text-pos">+$8.47</div>
+          </div>
+          <div class="sub-stat-box">
+            <div class="sub-stat-label">Exchange Fees</div>
+            <div id="wfFeesVal" class="sub-stat-val text-gold">-$6.51</div>
+          </div>
+          <div class="sub-stat-box">
+            <div class="sub-stat-label">Net Retained</div>
+            <div id="wfNetVal" class="sub-stat-val text-pos">+$1.96</div>
           </div>
         </div>
       </div>
@@ -156,31 +253,34 @@
       <!-- 50 / 25 / 25 Structural Free-Roll Engine Status -->
       <div class="glass-card">
         <div class="card-header">
-          <span class="eyebrow">50 / 25 / 25 FREE-ROLL ENGINE</span>
-          <span class="tag-pill maker">PHASE 7.1</span>
+          <span class="eyebrow">
+            50 / 25 / 25 FREE-ROLL ENGINE
+            <button type="button" class="help-dot" data-explain="freeroll" aria-label="Explain Free-Roll Engine">?</button>
+          </span>
+          <span class="tag-pill maker">PHASE 8 · 1M SNIPER</span>
         </div>
         <div class="freeroll-stages">
           <div class="stage-pill-box s1">
-            <div class="stage-pct text-pos">50% BANK</div>
-            <div class="stage-desc">@ +0.48% Maker • Funds -0.42% SL</div>
+            <div class="stage-pct text-pos">50% Cash</div>
+            <div class="stage-desc">Banked @ +0.48% • Covers SL</div>
           </div>
           <div class="stage-pill-box s2">
-            <div class="stage-pct text-cyan">25% BANK</div>
-            <div class="stage-desc">@ +1.05% • 75% Locked</div>
+            <div class="stage-pct text-gold">25% Cash</div>
+            <div class="stage-desc">Banked @ +1.05% (75% Lock)</div>
           </div>
           <div class="stage-pill-box s3">
-            <div class="stage-pct text-violet">25% MOON</div>
-            <div class="stage-desc">Uncapped +25% Wave</div>
+            <div class="stage-pct text-cyan">25% Moon</div>
+            <div class="stage-desc">Uncapped +25% Runner</div>
           </div>
         </div>
         <div id="pulseRunnerSpotlight"></div>
       </div>
 
       <!-- System Health (Engine / Guardian / Battery) -->
-      <div class="glass-card">
+      <div class="glass-card pro-only">
         <div class="card-header">
-          <span class="eyebrow">SYSTEM HEALTH &amp; TELEMETRY</span>
-          <span id="healthUptime" class="mono" style="font-size:10.5px;color:var(--text-muted)">LIVE</span>
+          <span class="eyebrow">NODE HEALTH &amp; HARDWARE</span>
+          <span id="healthUptime" class="mono" style="font-size:10px;color:var(--text-muted)">LIVE</span>
         </div>
         <div class="health-daemons">
           <div class="daemon-chip">
@@ -214,16 +314,16 @@
     </section>
 
     <!-- ═════════════════════════════════════════════════════════════════════
-         TAB 2: POSITIONS (LIVE RUNNERS & ATOMIC EXECUTION)
+         TAB 2: POSITIONS (FUTURES EXPOSURE & INTERACTIVE PREVIEW)
          ═════════════════════════════════════════════════════════════════════ -->
     <section id="screen-positions" class="screen-view" aria-label="Positions">
       <div class="screen-topbar">
         <div>
-          <h1 class="screen-title">Live Positions</h1>
-          <div id="positionsSubSummary" class="screen-subtitle">1/3 Slots Active • Post-Only Free-Roll</div>
+          <h1 class="screen-title">Futures Positions</h1>
+          <div id="positionsSubSummary" class="screen-subtitle">0/3 Slots Active • 5x Isolated Margin</div>
         </div>
-        <button id="btnEmergencyCloseAll" class="btn-emergency">
-          <span>✕ CLOSE ALL</span>
+        <button id="btnEmergencyCloseAll" class="btn-emergency" type="button">
+          ✕ CLOSE ALL
         </button>
       </div>
 
@@ -231,22 +331,31 @@
     </section>
 
     <!-- ═════════════════════════════════════════════════════════════════════
-         TAB 3: RADAR (13-COIN ORDERFLOW SCANNER)
+         TAB 3: RADAR / MARKETS (13-COIN BINANCE FUTURES ORDERFLOW SCANNER)
          ═════════════════════════════════════════════════════════════════════ -->
-    <section id="screen-radar" class="screen-view" aria-label="Radar">
+    <section id="screen-radar" class="screen-view" aria-label="Markets Radar">
       <div class="screen-topbar">
         <div>
-          <h1 class="screen-title">OrderFlow Radar</h1>
-          <div id="radarSubSummary" class="screen-subtitle">10 Majors + 3 Alphas • 30m Breakout Box</div>
+          <h1 class="screen-title">Markets &amp; OrderFlow</h1>
+          <div id="radarSubSummary" class="screen-subtitle">10 Majors + 3 Alphas • Tap any asset for depth &amp; ticket</div>
         </div>
-        <button id="btnRadarSort" class="filter-pill" title="Toggle Radar Sort">SORT: SPIKE ↓</button>
+        <button id="btnRadarSort" class="filter-pill" type="button" title="Cycle Sort Mode">SPIKE ↓</button>
+      </div>
+
+      <!-- Instant Symbol Search -->
+      <div class="search-bar-wrap">
+        <svg class="search-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2">
+          <circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <input id="inputRadarSearch" type="search" class="search-input" placeholder="Search coin (BTC, SOL, KAIA, NEAR...)" autocomplete="off" />
       </div>
 
       <div class="filter-row">
         <div class="pill-group" id="radarFilterGroup">
-          <button class="filter-pill active" data-tier="ALL">ALL (13)</button>
-          <button class="filter-pill" data-tier="MAJOR">MAJORS (10)</button>
-          <button class="filter-pill" data-tier="ALPHA">ALPHAS (3)</button>
+          <button class="filter-pill active" data-tier="ALL" type="button">All (13)</button>
+          <button class="filter-pill" data-tier="HOT" type="button">🔥 Hot Signals</button>
+          <button class="filter-pill" data-tier="MAJOR" type="button">Majors (10)</button>
+          <button class="filter-pill" data-tier="ALPHA" type="button">Alphas (3)</button>
         </div>
       </div>
 
@@ -254,13 +363,13 @@
     </section>
 
     <!-- ═════════════════════════════════════════════════════════════════════
-         TAB 4: LEDGER (CLOSED TRADE AUDIT & FEE BREAKDOWN)
+         TAB 4: LEDGER (TRADE HISTORY, COIN LEADERBOARD & FEE AUDIT)
          ═════════════════════════════════════════════════════════════════════ -->
     <section id="screen-ledger" class="screen-view" aria-label="Ledger">
       <div class="screen-topbar">
         <div>
-          <h1 class="screen-title">Execution Ledger</h1>
-          <div id="ledgerSubSummary" class="screen-subtitle">Verified Closed Trades • Gross vs Fee vs Net</div>
+          <h1 class="screen-title">Trade History</h1>
+          <div id="ledgerSubSummary" class="screen-subtitle">Closed Executions • Gross, Fee &amp; Net Audit</div>
         </div>
       </div>
 
@@ -271,19 +380,23 @@
         </div>
         <div class="sub-stat-box">
           <div class="sub-stat-label">Filter Fees</div>
-          <div id="ledgerSumFees" class="sub-stat-val text-amber">$0.00</div>
+          <div id="ledgerSumFees" class="sub-stat-val text-gold">$0.00</div>
         </div>
         <div class="sub-stat-box">
-          <div class="sub-stat-label">Showing</div>
+          <div class="sub-stat-label">Executions</div>
           <div id="ledgerSumCount" class="sub-stat-val">0 Trades</div>
         </div>
       </div>
 
+      <!-- Top Performing Coins Ribbon -->
+      <div id="coinLeaderboardStrip" class="leaderboard-strip pro-only"></div>
+
       <div class="filter-row">
         <div class="pill-group" id="ledgerFilterGroup">
-          <button class="filter-pill active" data-filter="ALL">ALL</button>
-          <button class="filter-pill" data-filter="WIN">WINS</button>
-          <button class="filter-pill" data-filter="LOSS">LOSSES</button>
+          <button class="filter-pill active" data-filter="ALL" type="button">All</button>
+          <button class="filter-pill" data-filter="WIN" type="button">Wins</button>
+          <button class="filter-pill" data-filter="LOSS" type="button">Losses</button>
+          <button class="filter-pill" data-filter="BANKED" type="button">★ Free-Roll Banked</button>
         </div>
       </div>
 
@@ -291,55 +404,37 @@
     </section>
 
     <!-- ═════════════════════════════════════════════════════════════════════
-         TAB 5: LAUNCH / SETTINGS (CLOUD ENDPOINT, RISK & GO-LIVE GUARD)
+         TAB 5: LAUNCH / SETTINGS (PRESETS, LIVE TERMINAL, ENDPOINT & GUARD)
          ═════════════════════════════════════════════════════════════════════ -->
     <section id="screen-launch" class="screen-view" aria-label="Launch and Settings">
       <div class="screen-topbar">
         <div>
-          <h1 class="screen-title">Launch &amp; Control</h1>
-          <div class="screen-subtitle">Cloud Endpoint • Risk Conviction • Go-Live Guard</div>
+          <h1 class="screen-title">Control Center</h1>
+          <div class="screen-subtitle">1-Tap Risk Profiles • Node Endpoint • Go-Live Guard</div>
         </div>
       </div>
 
-      <!-- Server Endpoint & Auth Card -->
+      <!-- Risk & Conviction Engine with 1-Tap Beginner Presets -->
       <div class="glass-card">
         <div class="card-header">
-          <span class="eyebrow">SERVER ENDPOINT &amp; AUTH</span>
-          <span id="pingLatencyBadge" class="tag-pill maker">AUTO :8580</span>
+          <span class="eyebrow">RISK PROFILE &amp; CONVICTION</span>
+          <span class="tag-pill maker">LIVE CONFIG</span>
         </div>
 
-        <div class="preset-chips">
-          <button type="button" class="preset-chip" data-preset="auto">Auto Origin</button>
-          <button type="button" class="preset-chip" data-preset="local">Local 127.0.0.1:8580</button>
-          <button type="button" class="preset-chip" data-preset="cloud">Cloud VPS Template</button>
-        </div>
-
-        <div class="form-group">
-          <label class="form-label" for="inputApiBase">
-            <span>V18 Mobile API Base URL</span>
-            <span class="text-cyan">HTTP / HTTPS</span>
-          </label>
-          <input id="inputApiBase" type="url" class="glass-input" placeholder="http://127.0.0.1:8580" autocomplete="off" />
-        </div>
-
-        <div class="form-group">
-          <label class="form-label" for="inputAppPin">
-            <span>Optional App PIN (X-App-Pin)</span>
-            <span>Auth Header</span>
-          </label>
-          <input id="inputAppPin" type="password" class="glass-input" placeholder="Leave blank in local open dev" autocomplete="off" />
-        </div>
-
-        <button id="btnSaveEndpoint" type="button" class="btn-primary" style="width:100%">
-          CONNECT &amp; VERIFY ENDPOINT
-        </button>
-      </div>
-
-      <!-- Risk & Conviction Sliders (PATCH /api/v1/config) -->
-      <div class="glass-card">
-        <div class="card-header">
-          <span class="eyebrow">RISK &amp; CONVICTION ENGINE</span>
-          <span class="tag-pill major">PATCH /config</span>
+        <!-- 1-Tap Friendly Presets -->
+        <div class="risk-presets-grid" id="riskPresetsGroup">
+          <button type="button" class="risk-preset-btn" data-rpreset="conservative">
+            <strong>🛡️ Safe</strong>
+            <span>5% Maj • 2.5x Vol</span>
+          </button>
+          <button type="button" class="risk-preset-btn active" data-rpreset="balanced">
+            <strong>⚖️ V18 Default</strong>
+            <span>8% Maj • 2.15x Vol</span>
+          </button>
+          <button type="button" class="risk-preset-btn" data-rpreset="aggressive">
+            <strong>🚀 Conviction</strong>
+            <span>11% Maj • 2.0x Vol</span>
+          </button>
         </div>
 
         <div class="slider-row">
@@ -358,7 +453,7 @@
           <input id="sliderAplusRisk" type="range" class="neon-slider" min="4" max="20" step="0.5" value="12" />
         </div>
 
-        <div class="slider-row">
+        <div class="slider-row pro-only">
           <div class="form-label">
             <span>Alpha Tier Base Risk</span>
             <span id="lblAlphaRisk" class="slider-val-pill">4.5%</span>
@@ -374,7 +469,7 @@
           <input id="sliderMajorVol" type="range" class="neon-slider" min="1.5" max="4.0" step="0.05" value="2.15" />
         </div>
 
-        <div class="slider-row">
+        <div class="slider-row pro-only">
           <div class="form-label">
             <span>Alpha Vol Spike Floor</span>
             <span id="lblAlphaVol" class="slider-val-pill">2.30x</span>
@@ -382,16 +477,61 @@
           <input id="sliderAlphaVol" type="range" class="neon-slider" min="1.5" max="4.5" step="0.05" value="2.30" />
         </div>
 
-        <button id="btnSaveRiskConfig" type="button" class="btn-glass" style="width:100%;border-color:rgba(0,240,255,0.4);color:var(--neon-cyan)">
-          SAVE RISK PARAMETERS
+        <button id="btnSaveRiskConfig" type="button" class="btn-primary" style="width:100%">
+          APPLY RISK PARAMETERS
         </button>
+      </div>
+
+      <!-- Server Endpoint & Auth Card -->
+      <div class="glass-card">
+        <div class="card-header">
+          <span class="eyebrow">SERVER ENDPOINT &amp; PIN AUTH</span>
+          <span id="pingLatencyBadge" class="tag-pill long">AUTO :8580</span>
+        </div>
+
+        <div class="preset-chips">
+          <button type="button" class="preset-chip" data-preset="auto">Auto Origin</button>
+          <button type="button" class="preset-chip" data-preset="local">Local 127.0.0.1:8580</button>
+          <button type="button" class="preset-chip" data-preset="cloud">Cloud VPS HTTPS</button>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="inputApiBase">
+            <span>V18 Mobile API Base URL</span>
+            <span class="text-gold mono" style="font-size:10px">REST + WS</span>
+          </label>
+          <input id="inputApiBase" type="url" class="glass-input" placeholder="http://127.0.0.1:8580" autocomplete="off" />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="inputAppPin">
+            <span>Optional App PIN (`X-App-Pin`)</span>
+            <span class="mono" style="font-size:10px">Bearer / Header</span>
+          </label>
+          <input id="inputAppPin" type="password" class="glass-input" placeholder="Leave blank in open local dev" autocomplete="off" />
+        </div>
+
+        <button id="btnSaveEndpoint" type="button" class="btn-glass" style="width:100%;border-color:var(--gold-border);color:var(--gold-bright)">
+          CONNECT &amp; VERIFY NODE
+        </button>
+      </div>
+
+      <!-- Live V18 Engine Console Stream (Pro View) -->
+      <div class="glass-card pro-only">
+        <div class="card-header">
+          <span class="eyebrow">LIVE V18 ENGINE STREAM</span>
+          <span id="terminalLoopTag" class="tag-pill major">STREAMING</span>
+        </div>
+        <div id="launchTerminalBox" class="terminal-log-box">
+          <div class="terminal-line">Connecting to V18 OrderFlow log stream...</div>
+        </div>
       </div>
 
       <!-- Go-Live Cloud Safety Checklist -->
       <div class="glass-card">
         <div class="card-header">
           <span class="eyebrow">GO-LIVE CLOUD SAFETY CHECKLIST</span>
-          <span id="checklistProgressTag" class="tag-pill taker">0 / 5 VERIFIED</span>
+          <span id="checklistProgressTag" class="tag-pill maker">0 / 5 VERIFIED</span>
         </div>
 
         <label class="checklist-item">
@@ -422,7 +562,7 @@
           <input type="checkbox" class="golive-check" data-check="audit" />
           <span class="checklist-text">
             Walk-Forward Profitability Auditor Passed
-            <span class="checklist-sub">Positive net expectancy after maker/taker fees verified</span>
+            <span class="checklist-sub">Phase 8 15m Core-7 engine: +11.3% / 21d, 3/3 winning weeks (SIM-proving live)</span>
           </span>
         </label>
 
@@ -436,7 +576,7 @@
 
         <div class="safety-lock-banner">
           <div>
-            <div class="mono" style="font-size:11.5px;font-weight:700;color:var(--neon-emerald)" id="liveLockStatusTitle">
+            <div class="mono" style="font-size:11.5px;font-weight:700;color:var(--jade-bright)" id="liveLockStatusTitle">
               SIMULATION SHIELD LOCKED
             </div>
             <div class="mono" style="font-size:10px;color:var(--text-secondary);margin-top:2px" id="liveLockStatusSub">
@@ -446,6 +586,19 @@
           <button id="btnLiveModeGuard" type="button" class="btn-glass" style="padding:8px 12px;font-size:10.5px">
             🔒 LOCKED
           </button>
+        </div>
+      </div>
+
+      <!-- App Store Compliance & Legal Footer (Guideline 5.1.1) -->
+      <div class="glass-card" style="padding:12px 15px">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+          <div class="mono" style="font-size:10px;color:var(--text-muted)">
+            Antigravity V18 v18.0.0 • Self-Hosted Node Remote
+          </div>
+          <div class="mono" style="font-size:10.5px;display:flex;gap:12px">
+            <a href="./privacy.html" style="color:var(--gold-bright);text-decoration:none">Privacy Policy</a>
+            <a href="./support.html" style="color:var(--gold-bright);text-decoration:none">Support</a>
+          </div>
         </div>
       </div>
     </section>
@@ -458,26 +611,25 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
           <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
         </svg>
-        <span class="tab-label">Pulse</span>
+        <span class="tab-label">Home</span>
+      </button>
+
+      <button class="tab-btn" data-tab="radar" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="20" x2="18" y2="10"></line>
+          <line x1="12" y1="20" x2="12" y2="4"></line>
+          <line x1="6" y1="20" x2="6" y2="14"></line>
+        </svg>
+        <span class="tab-label">Markets</span>
       </button>
 
       <button class="tab-btn" data-tab="positions" type="button">
-        <span id="navPosBadge" class="tab-badge">1</span>
+        <span id="navPosBadge" class="tab-badge hidden">0</span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
           <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
           <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
         </svg>
         <span class="tab-label">Positions</span>
-      </button>
-
-      <button class="tab-btn" data-tab="radar" type="button">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="12" cy="12" r="10"></circle>
-          <circle cx="12" cy="12" r="6"></circle>
-          <circle cx="12" cy="12" r="2"></circle>
-          <line x1="12" y1="2" x2="12" y2="6"></line>
-        </svg>
-        <span class="tab-label">Radar</span>
       </button>
 
       <button class="tab-btn" data-tab="ledger" type="button">
@@ -487,7 +639,7 @@
           <line x1="8" y1="13" x2="16" y2="13"></line>
           <line x1="8" y1="17" x2="16" y2="17"></line>
         </svg>
-        <span class="tab-label">Ledger</span>
+        <span class="tab-label">History</span>
       </button>
 
       <button class="tab-btn" data-tab="launch" type="button">
@@ -495,7 +647,7 @@
           <circle cx="12" cy="12" r="3"></circle>
           <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
         </svg>
-        <span class="tab-label">Launch</span>
+        <span class="tab-label">Control</span>
       </button>
     </nav>
   </div>

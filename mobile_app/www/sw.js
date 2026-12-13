@@ -1,14 +1,17 @@
 /* x.ANTIGRAVITY PRIME V18 — Network-First PWA Service Worker */
-const CACHE_NAME = 'antigravity-v18-prime-v1';
+const CACHE_NAME = 'antigravity-v18-prime-v4';
 const STATIC_ASSETS = [
   './',
   './index.html',
+  './privacy.html',
+  './support.html',
   './styles.css',
   './app.js',
   './manifest.json',
   './assets/icon.svg',
   './assets/icon-192.png',
-  './assets/icon-512.png'
+  './assets/icon-512.png',
+  './assets/icon-1024.png'
 ];
 
 self.addEventListener('install', (event) => {

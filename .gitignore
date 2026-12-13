@@ -16,3 +16,9 @@ __pycache__/
 
 # Logs
 *.csv
+
+# Secrets & heavy caches (never commit)
+.env.backup
+.env.*
+!.env.example
+.v18_wf_cache_*.pkl
