@@ -1,8 +1,8 @@
 {
   "id": "./index.html",
-  "name": "x.ANTIGRAVITY PRIME V18",
-  "short_name": "Antigravity V18",
-  "description": "Sovereign V18 Institutional OrderFlow Trading & Mission Control",
+  "name": "Vexor",
+  "short_name": "Vexor",
+  "description": "Vexor — Sovereign Institutional OrderFlow Trading & Mission Control",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

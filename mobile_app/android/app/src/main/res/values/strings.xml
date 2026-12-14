@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Antigravity V18</string>
-    <string name="title_activity_main">Antigravity V18</string>
+    <string name="app_name">Vexor</string>
+    <string name="title_activity_main">Vexor</string>
     <string name="package_name">com.antigravity.sovereignv18</string>
     <string name="custom_url_scheme">com.antigravity.sovereignv18</string>
 </resources>
