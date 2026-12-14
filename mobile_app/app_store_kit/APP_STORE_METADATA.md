@@ -1,6 +1,6 @@
 # Apple App Store Connect — Submission Metadata & Review Kit
 
-Ready-to-paste submission sheet for **Antigravity V18** (`com.antigravity.sovereignv18`) in [App Store Connect](https://appstoreconnect.apple.com).
+Ready-to-paste submission sheet for **Vexor** (`com.antigravity.sovereignv18`) in [App Store Connect](https://appstoreconnect.apple.com).
 
 ---
 
@@ -8,7 +8,7 @@ Ready-to-paste submission sheet for **Antigravity V18** (`com.antigravity.sovere
 
 | Field | Value | Limit / Notes |
 | :--- | :--- | :--- |
-| **Name** | `Antigravity V18` | 15 / 30 chars |
+| **Name** | `Vexor` | 15 / 30 chars |
 | **Subtitle** | `Quant Telemetry & Node Control` | 30 / 30 chars |
 | **Bundle ID** | `com.antigravity.sovereignv18` | Matches `capacitor.config.json` & `project.pbxproj` |
 | **SKU** | `ANTIGRAVITY-V18-IOS` | Internal identifier |
@@ -34,9 +34,9 @@ telemetry,quant,server,monitor,dashboard,orderflow,backtest,simulation,devops,no
 
 ### Description (4000 char limit)
 ```text
-Antigravity V18 is a high-precision mobile telemetry monitor and remote administration console built for developers and quantitative engineers operating their own self-hosted V18 OrderFlow simulation and execution engine.
+Vexor is a high-precision mobile telemetry monitor and remote administration console built for developers and quantitative engineers operating their own self-hosted V18 OrderFlow simulation and execution engine.
 
-Designed with a dark institutional OLED Liquid Glass interface, Antigravity V18 connects directly over WebSocket and REST to your self-hosted V18 node—giving you instant visibility into simulation performance, system health, and risk parameters from anywhere.
+Designed with a dark institutional OLED Liquid Glass interface, Vexor connects directly over WebSocket and REST to your self-hosted V18 node—giving you instant visibility into simulation performance, system health, and risk parameters from anywhere.
 
 KEY CAPABILITIES
 • Pulse Mission Control: Real-time equity curve trajectory with interactive touch scrubbing, win-rate & profit-factor analytics, fee-efficiency tracking, and daemon health telemetry (Engine, Autonomous Guardian, CPU, RAM, and Battery).
@@ -47,12 +47,12 @@ KEY CAPABILITIES
 
 PRIVACY & NON-CUSTODIAL ARCHITECTURE
 • Zero Data Collection: Telemetry streams directly between your iPhone and your own self-hosted server. No analytics, tracking SDKs, or developer cloud intermediaries.
-• Non-Custodial Infrastructure Tool: Antigravity V18 never custodies funds, never requests or stores exchange API keys on your phone, and offers no brokerage, pooled funds, or paid signal services.
+• Non-Custodial Infrastructure Tool: Vexor never custodies funds, never requests or stores exchange API keys on your phone, and offers no brokerage, pooled funds, or paid signal services.
 ```
 
 ### What's New in This Version (`18.0.0`)
 ```text
-Initial App Store release of Antigravity V18 featuring 2-second live WebSocket telemetry, interactive Retina equity curve scrubbing, 13-instrument OrderFlow radar, full execution ledger, and Simulation Shield safety controls.
+Initial App Store release of Vexor featuring 2-second live WebSocket telemetry, interactive Retina equity curve scrubbing, 13-instrument OrderFlow radar, full execution ledger, and Simulation Shield safety controls.
 ```
 
 ---
@@ -88,7 +88,7 @@ Initial App Store release of Antigravity V18 featuring 2-second live WebSocket t
 - **Sign-In Required:** Uncheck (or provide your public HTTPS simulation demo node URL below so Apple Reviewers can test live telemetry in 1 tap).
 - **Review Notes (Copy & Paste):**
 ```text
-Antigravity V18 is a self-hosted server telemetry dashboard and remote administration companion tool for developers running their own open-architecture V18 simulation/execution daemon (similar in architecture and category to Grafana, Portainer, or Termius).
+Vexor is a self-hosted server telemetry dashboard and remote administration companion tool for developers running their own open-architecture V18 simulation/execution daemon (similar in architecture and category to Grafana, Portainer, or Termius).
 
 Compliance Summary:
 1. Non-Custodial: The app does NOT custody user funds, accept deposits, or process payments.
