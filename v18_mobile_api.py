@@ -1003,6 +1003,89 @@ async def api_radar() -> Dict[str, Any]:
     return build_radar_payload(positions_payload=pos)
 
 
+_KLINES_CACHE: Dict[str, Any] = {}
+
+
+def _calc_ema_series(closes: List[float], span: int) -> List[float]:
+    if not closes:
+        return []
+    alpha = 2.0 / (span + 1.0)
+    out = [closes[0]]
+    for c in closes[1:]:
+        out.append(alpha * c + (1.0 - alpha) * out[-1])
+    return out
+
+
+@app.get("/api/v1/klines", dependencies=[Depends(require_auth)])
+async def api_klines(
+    symbol: str = Query(default="BTC"),
+    interval: str = Query(default="15m"),
+    limit: int = Query(default=80, ge=20, le=200),
+) -> Dict[str, Any]:
+    import urllib.request
+
+    allowed_intervals = {"1m", "5m", "15m", "1h", "4h"}
+    if interval not in allowed_intervals:
+        interval = "15m"
+    coin = symbol.upper().split("/")[0].replace("USDT", "").strip() or "BTC"
+    raw_sym = f"{coin}USDT"
+    norm_sym = f"{coin}/USDT:USDT"
+    cache_key = f"{raw_sym}:{interval}:{limit}"
+    now_ts = time.time()
+
+    open_positions: Dict[str, Any] = load_json_safe(POSITIONS_FILE, {})
+    pos_info = open_positions.get(norm_sym)
+    pos_overlay = None
+    if isinstance(pos_info, dict):
+        pos_overlay = {
+            "side": pos_info.get("side"),
+            "entry": float(pos_info.get("entry_price") or 0),
+            "tp": float(pos_info.get("tp") or 0),
+            "sl": float(pos_info.get("sl") or 0),
+        }
+
+    cached = _KLINES_CACHE.get(cache_key)
+    if cached and (now_ts - cached[0]) < 15.0:
+        res = dict(cached[1])
+        res["position"] = pos_overlay
+        return res
+
+    url = f"https://fapi.binance.com/fapi/v1/klines?symbol={raw_sym}&interval={interval}&limit={limit}"
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "Vexor-V18/1.0"})
+        with urllib.request.urlopen(req, timeout=6) as resp:
+            raw_klines = json.loads(resp.read().decode("utf-8"))
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Binance klines fetch failed: {exc}")
+
+    candles = []
+    closes = []
+    times = []
+    for k in raw_klines:
+        t_sec = int(int(k[0]) // 1000)
+        o, h, l, c = float(k[1]), float(k[2]), float(k[3]), float(k[4])
+        candles.append({"time": t_sec, "open": o, "high": h, "low": l, "close": c})
+        closes.append(c)
+        times.append(t_sec)
+
+    e21_vals = _calc_ema_series(closes, 21)
+    e50_vals = _calc_ema_series(closes, 50)
+    ema21 = [{"time": times[i], "value": round(e21_vals[i], 6)} for i in range(len(times))]
+    ema50 = [{"time": times[i], "value": round(e50_vals[i], 6)} for i in range(len(times))]
+
+    payload = {
+        "symbol": norm_sym,
+        "coin": coin,
+        "interval": interval,
+        "candles": candles,
+        "ema21": ema21,
+        "ema50": ema50,
+        "position": pos_overlay,
+    }
+    _KLINES_CACHE[cache_key] = (now_ts, payload)
+    return payload
+
+
 @app.post("/api/v1/trade/command", dependencies=[Depends(require_auth)])
 async def api_trade_command(req: TradeCommandRequest) -> Dict[str, Any]:
     now_iso = datetime.now(timezone.utc).isoformat()

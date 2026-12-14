@@ -1972,6 +1972,21 @@ function openCoinInspectorModal(coinName) {
       <span class="tag-pill ${friendly.cls}">${friendly.text}</span>
     </div>
 
+    <!-- Collapsible Live 15m TradingView Candlestick Chart -->
+    <div id="coinChartWrap" style="margin:8px 0 10px;border:1px solid rgba(255,255,255,0.08);border-radius:14px;background:#080C12;overflow:hidden">
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:7px 10px;border-bottom:1px solid rgba(255,255,255,0.06)">
+        <div class="mono" style="font-size:10.5px;color:var(--text-secondary);display:flex;align-items:center;gap:8px">
+          <strong style="color:var(--text-primary)">15m Candles</strong>
+          <span style="color:#F0B90B">● EMA21</span>
+          <span style="color:#38BDF8">● EMA50</span>
+        </div>
+        <button type="button" id="btnToggleCoinChart" class="preset-chip" style="padding:2px 8px;font-size:10px;margin:0">Hide Chart</button>
+      </div>
+      <div id="coinCandleBox" style="width:100%;height:190px;position:relative">
+        <div id="coinChartStatus" class="mono" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--text-muted)">Loading live 15m candles...</div>
+      </div>
+    </div>
+
     <!-- Coin Analytics & OrderFlow Depth Strip -->
     <div class="pos-price-grid" style="grid-template-columns:repeat(3,1fr);margin:10px 0">
       <div>
@@ -2033,6 +2048,55 @@ function openCoinInspectorModal(coinName) {
   `);
 
   document.getElementById('btnCancelModal')?.addEventListener('click', closeModal);
+
+  // Collapsible TradingView Lightweight Charts (15m Candles + EMA21/50 + Entry/TP/SL)
+  const chartBox = document.getElementById('coinCandleBox');
+  const toggleBtn = document.getElementById('btnToggleCoinChart');
+  if (toggleBtn && chartBox) {
+    toggleBtn.addEventListener('click', () => {
+      const hidden = chartBox.style.display === 'none';
+      chartBox.style.display = hidden ? 'block' : 'none';
+      toggleBtn.textContent = hidden ? 'Hide Chart' : 'Show Chart';
+    });
+  }
+  if (chartBox && window.LightweightCharts) {
+    (async () => {
+      try {
+        const data = await apiFetch(`/api/v1/klines?symbol=${encodeURIComponent(item.coin)}&interval=15m&limit=80`);
+        if (!document.getElementById('coinCandleBox')) return;
+        const statusEl = document.getElementById('coinChartStatus');
+        if (statusEl) statusEl.remove();
+        const chart = window.LightweightCharts.createChart(chartBox, {
+          width: chartBox.clientWidth || 330,
+          height: 190,
+          layout: { background: { color: '#080C12' }, textColor: '#8B95A5', fontSize: 10 },
+          grid: { vertLines: { color: 'rgba(255,255,255,0.04)' }, horzLines: { color: 'rgba(255,255,255,0.04)' } },
+          rightPriceScale: { borderColor: 'rgba(255,255,255,0.08)' },
+          timeScale: { borderColor: 'rgba(255,255,255,0.08)', timeVisible: true, secondsVisible: false },
+          crosshair: { mode: 1 },
+        });
+        const candles = chart.addCandlestickSeries({
+          upColor: '#0ECB81', downColor: '#F6465D',
+          borderUpColor: '#0ECB81', borderDownColor: '#F6465D',
+          wickUpColor: '#0ECB81', wickDownColor: '#F6465D',
+        });
+        candles.setData(data.candles || []);
+        const e21 = chart.addLineSeries({ color: '#F0B90B', lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false });
+        e21.setData(data.ema21 || []);
+        const e50 = chart.addLineSeries({ color: '#38BDF8', lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false });
+        e50.setData(data.ema50 || []);
+        if (data.position && data.position.entry > 0) {
+          candles.createPriceLine({ price: data.position.entry, color: '#F0B90B', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'ENTRY' });
+          if (data.position.tp > 0) candles.createPriceLine({ price: data.position.tp, color: '#0ECB81', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'TP' });
+          if (data.position.sl > 0) candles.createPriceLine({ price: data.position.sl, color: '#F6465D', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'SL' });
+        }
+        chart.timeScale().fitContent();
+      } catch (err) {
+        const statusEl = document.getElementById('coinChartStatus');
+        if (statusEl) statusEl.textContent = 'Chart unavailable (check connection)';
+      }
+    })();
+  }
 
   const recomputeInputs = () => {
     const curEntry = num(document.getElementById('manualPrice')?.value, refPrice);

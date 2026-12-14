@@ -1,5 +1,5 @@
 /* x.ANTIGRAVITY PRIME V18 — Network-First PWA Service Worker */
-const CACHE_NAME = 'vexor-v18-prime-v6';
+const CACHE_NAME = 'vexor-v18-prime-v7';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -7,6 +7,7 @@ const STATIC_ASSETS = [
   './support.html',
   './styles.css',
   './app.js',
+  './assets/lightweight-charts.min.js',
   './manifest.json',
   './assets/icon.svg',
   './assets/icon-192.png',
