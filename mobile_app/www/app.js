@@ -136,7 +136,7 @@ function detectAutoApiBase() {
   if (protocol === 'http:' || protocol === 'https:') {
     if (port === '8580' || pathname.startsWith('/app')) return origin;
   }
-  return 'http://127.0.0.1:8580';
+  return 'http://108.61.223.136:8580';
 }
 
 function getEffectiveApiBase() {
