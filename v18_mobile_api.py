@@ -1354,6 +1354,13 @@ def _serve_www_file(rel_path: str) -> Optional[FileResponse]:
 
 @app.get("/", include_in_schema=False)
 async def root_entry():
+    landing_file = os.path.join(WORKSPACE, "docs", "index.html")
+    if os.path.isfile(landing_file):
+        return FileResponse(
+            landing_file,
+            media_type="text/html",
+            headers={"Cache-Control": "no-cache, no-store, must-revalidate"},
+        )
     if os.path.isdir(WWW_DIR) and os.path.isfile(os.path.join(WWW_DIR, "index.html")):
         return RedirectResponse(url="/app/index.html", status_code=307)
     return JSONResponse(

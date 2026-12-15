@@ -946,7 +946,7 @@
           <a href="#waitlist">Early Access</a>
         </nav>
 
-        <a class="nav-cta" href="#waitlist">Request Beta Access</a>
+        <a class="nav-cta" id="navLaunchCta" href="/app/">Launch App →</a>
       </div>
     </header>
 
@@ -1021,8 +1021,8 @@
         </p>
 
         <div class="hero-actions">
-          <a class="btn-primary" href="#waitlist">Join Private Beta →</a>
-          <a class="btn-secondary" href="#mobile">Explore Mobile Deck</a>
+          <a class="btn-primary" id="heroLaunchCta" href="/app/">Launch Trading App →</a>
+          <a class="btn-secondary" href="#waitlist">Join Private Beta</a>
         </div>
       </section>
 
@@ -1243,6 +1243,14 @@
   </div>
 
   <script>
+    // ── 0. ADAPT LAUNCH APP CTA FOR GITHUB PAGES VS LIVE SERVER ──
+    if (window.location.hostname.endsWith('github.io')) {
+      const navCta = document.getElementById('navLaunchCta');
+      const heroCta = document.getElementById('heroLaunchCta');
+      if (navCta) { navCta.href = '#waitlist'; navCta.textContent = 'Request Beta Access'; }
+      if (heroCta) { heroCta.href = '#waitlist'; heroCta.textContent = 'Join Private Beta →'; }
+    }
+
     // ── 1. FLOWING CRYPTO PARTICLES & ORDERFLOW NETWORK BACKGROUND ──
     (function () {
       const canvas = document.getElementById('crypto-canvas');
