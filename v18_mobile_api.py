@@ -975,8 +975,79 @@ app.add_middleware(
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# REST ENDPOINTS
+# REST ENDPOINTS (DUAL-MODE: ADMIN PIN = FULL CONTROL | NO PIN = ISOLATED USER SANDBOX)
 # ─────────────────────────────────────────────────────────────────────────────
+def _is_admin_authed(
+    x_app_pin: Optional[str] = None,
+    authorization: Optional[str] = None,
+    pin: Optional[str] = None,
+    token: Optional[str] = None,
+) -> bool:
+    provided = extract_provided_pin(x_app_pin, authorization, pin, token)
+    return verify_pin_value(provided)
+
+
+def _build_user_sandbox_positions() -> Dict[str, Any]:
+    return {
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "role": "USER_SANDBOX",
+        "count": 0,
+        "positions": [],
+        "total_unrealized_pnl": 0.0,
+        "total_banked_partial_pnl": 0.0,
+    }
+
+
+def _build_user_sandbox_overview() -> Dict[str, Any]:
+    now_iso = datetime.now(timezone.utc).isoformat()
+    return {
+        "timestamp": now_iso,
+        "role": "USER_SANDBOX",
+        "mode": "DEMO",
+        "is_live_mode": False,
+        "capital": 100.0,
+        "initial_capital": 100.0,
+        "total_equity": 100.0,
+        "realized_pnl": 0.0,
+        "unrealized_pnl": 0.0,
+        "net_total_pnl": 0.0,
+        "roi_pct": 0.0,
+        "total_fees_paid": 0.0,
+        "total_wins": 0,
+        "total_losses": 0,
+        "total_trades": 0,
+        "win_rate": 0.0,
+        "profit_factor": 0.0,
+        "daily_dd_pct": 0.0,
+        "max_daily_loss_pct": 5.0,
+        "open_positions_count": 0,
+        "max_open_positions": 3,
+        "trades": [],
+        "recent_trades": [],
+        "equity_curve": [{"time": now_iso, "equity": 100.0}],
+    }
+
+
+def _build_user_sandbox_radar() -> Dict[str, Any]:
+    raw = build_radar_payload(positions_payload=_build_user_sandbox_positions())
+    clean_coins = []
+    for c in raw.get("coins", []):
+        item = dict(c)
+        item["coin_trades"] = 0
+        item["coin_pnl"] = 0.0
+        item["coin_wins"] = 0
+        item["active_side"] = None
+        clean_coins.append(item)
+    return {
+        "timestamp": raw.get("timestamp"),
+        "role": "USER_SANDBOX",
+        "btc_price": raw.get("btc_price", 0.0),
+        "latest_loop": 0,
+        "coins": clean_coins,
+        "recent_logs": [],
+    }
+
+
 @app.get("/api/v1/health")
 async def api_health(
     x_app_pin: Optional[str] = Header(default=None, alias="X-App-Pin"),
@@ -984,26 +1055,65 @@ async def api_health(
     pin: Optional[str] = Query(default=None),
     token: Optional[str] = Query(default=None),
 ) -> Dict[str, Any]:
-    provided = extract_provided_pin(x_app_pin, authorization, pin, token)
-    is_authed = verify_pin_value(provided)
-    return build_health_payload(authenticated=is_authed)
+    is_authed = _is_admin_authed(x_app_pin, authorization, pin, token)
+    if is_authed:
+        payload = build_health_payload(authenticated=True)
+        payload["role"] = "ADMIN"
+        return payload
+    return {
+        "status": "ok",
+        "role": "USER_SANDBOX",
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "pin_required": bool(get_configured_pin()),
+        "authenticated": False,
+        "engine_alive": True,
+        "guardian_alive": True,
+        "pwa_ready": True,
+    }
 
 
-@app.get("/api/v1/overview", dependencies=[Depends(require_auth)])
-async def api_overview() -> Dict[str, Any]:
+@app.get("/api/v1/overview")
+async def api_overview(
+    x_app_pin: Optional[str] = Header(default=None, alias="X-App-Pin"),
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+    pin: Optional[str] = Query(default=None),
+    token: Optional[str] = Query(default=None),
+) -> Dict[str, Any]:
+    if not _is_admin_authed(x_app_pin, authorization, pin, token):
+        return _build_user_sandbox_overview()
     pos = build_positions_payload()
-    return build_overview_payload(positions_payload=pos)
+    payload = build_overview_payload(positions_payload=pos)
+    payload["role"] = "ADMIN"
+    return payload
 
 
-@app.get("/api/v1/positions", dependencies=[Depends(require_auth)])
-async def api_positions() -> Dict[str, Any]:
-    return build_positions_payload()
+@app.get("/api/v1/positions")
+async def api_positions(
+    x_app_pin: Optional[str] = Header(default=None, alias="X-App-Pin"),
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+    pin: Optional[str] = Query(default=None),
+    token: Optional[str] = Query(default=None),
+) -> Dict[str, Any]:
+    if not _is_admin_authed(x_app_pin, authorization, pin, token):
+        return _build_user_sandbox_positions()
+    payload = build_positions_payload()
+    payload["role"] = "ADMIN"
+    return payload
 
 
-@app.get("/api/v1/radar", dependencies=[Depends(require_auth)])
-async def api_radar() -> Dict[str, Any]:
+@app.get("/api/v1/radar")
+async def api_radar(
+    x_app_pin: Optional[str] = Header(default=None, alias="X-App-Pin"),
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+    pin: Optional[str] = Query(default=None),
+    token: Optional[str] = Query(default=None),
+) -> Dict[str, Any]:
+    if not _is_admin_authed(x_app_pin, authorization, pin, token):
+        return _build_user_sandbox_radar()
     pos = build_positions_payload()
-    return build_radar_payload(positions_payload=pos)
+    payload = build_radar_payload(positions_payload=pos)
+    payload["role"] = "ADMIN"
+    return payload
 
 
 _KLINES_CACHE: Dict[str, Any] = {}
@@ -1019,12 +1129,17 @@ def _calc_ema_series(closes: List[float], span: int) -> List[float]:
     return out
 
 
-@app.get("/api/v1/klines", dependencies=[Depends(require_auth)])
+@app.get("/api/v1/klines")
 async def api_klines(
     symbol: str = Query(default="BTC"),
     interval: str = Query(default="15m"),
     limit: int = Query(default=80, ge=20, le=200),
+    x_app_pin: Optional[str] = Header(default=None, alias="X-App-Pin"),
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+    pin: Optional[str] = Query(default=None),
+    token: Optional[str] = Query(default=None),
 ) -> Dict[str, Any]:
+    is_admin = _is_admin_authed(x_app_pin, authorization, pin, token)
     import urllib.request
 
     allowed_intervals = {"1m", "5m", "15m", "1h", "4h"}
@@ -1039,7 +1154,7 @@ async def api_klines(
     open_positions: Dict[str, Any] = load_json_safe(POSITIONS_FILE, {})
     pos_info = open_positions.get(norm_sym)
     pos_overlay = None
-    if isinstance(pos_info, dict):
+    if is_admin and isinstance(pos_info, dict):
         pos_overlay = {
             "side": pos_info.get("side"),
             "entry": float(pos_info.get("entry_price") or 0),
@@ -1083,9 +1198,11 @@ async def api_klines(
         "candles": candles,
         "ema21": ema21,
         "ema50": ema50,
-        "position": pos_overlay,
+        "position": pos_overlay if is_admin else None,
     }
     _KLINES_CACHE[cache_key] = (now_ts, payload)
+    if not is_admin:
+        return {**payload, "position": None}
     return payload
 
 
@@ -1195,12 +1312,33 @@ async def api_trade_command(req: TradeCommandRequest) -> Dict[str, Any]:
     }
 
 
-@app.get("/api/v1/config", dependencies=[Depends(require_auth)])
-async def api_get_config() -> Dict[str, Any]:
+@app.get("/api/v1/config")
+async def api_get_config(
+    x_app_pin: Optional[str] = Header(default=None, alias="X-App-Pin"),
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+    pin: Optional[str] = Query(default=None),
+    token: Optional[str] = Query(default=None),
+) -> Dict[str, Any]:
+    if not _is_admin_authed(x_app_pin, authorization, pin, token):
+        safe_cfg = {
+            "live_mode": False,
+            "leverage": 5,
+            "max_open_positions": 3,
+            "enable_15m_pullback": True,
+            "strict_maker_only": True,
+        }
+        return {
+            **safe_cfg,
+            "config": safe_cfg,
+            "role": "USER_SANDBOX",
+            "live_mode_locked": True,
+            "editable_fields": [],
+        }
     cfg: Dict[str, Any] = load_json_safe(CONFIG_FILE, {})
     return {
         **cfg,
         "config": cfg,
+        "role": "ADMIN",
         "live_mode_locked": not bool(cfg.get("live_mode", False)),
         "editable_fields": list(CONFIG_BOUNDS.keys()),
     }
@@ -1284,17 +1422,29 @@ async def websocket_live(websocket: WebSocket) -> None:
         query_pin=websocket.query_params.get("pin"),
         query_token=websocket.query_params.get("token"),
     )
-    if not verify_pin_value(provided_pin):
-        await websocket.close(code=1008, reason="Invalid or missing App PIN")
-        return
-
+    is_admin = verify_pin_value(provided_pin)
     await websocket.accept()
     try:
         while True:
-            pos = build_positions_payload()
-            overview = build_overview_payload(positions_payload=pos)
-            radar = build_radar_payload(positions_payload=pos)
-            health = build_health_payload(authenticated=True)
+            if is_admin:
+                pos = build_positions_payload()
+                overview = build_overview_payload(positions_payload=pos)
+                radar = build_radar_payload(positions_payload=pos)
+                health = build_health_payload(authenticated=True)
+            else:
+                pos = _build_user_sandbox_positions()
+                overview = _build_user_sandbox_overview()
+                radar = _build_user_sandbox_radar()
+                health = {
+                    "status": "ok",
+                    "role": "USER_SANDBOX",
+                    "timestamp": datetime.now(timezone.utc).isoformat(),
+                    "pin_required": bool(get_configured_pin()),
+                    "authenticated": False,
+                    "engine_alive": True,
+                    "guardian_alive": True,
+                    "pwa_ready": True,
+                }
 
             snapshot = {
                 "type": "snapshot",
