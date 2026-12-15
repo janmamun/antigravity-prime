@@ -3,7 +3,7 @@
    Zero-Build Pure ES6 • LITE/PRO UX • Dual Spline/Bar Retina Canvas • WS + Poll
    ═══════════════════════════════════════════════════════════════════════════ */
 
-const MAJOR_COINS = ['BTC', 'ETH', 'SOL', 'AVAX', 'LINK', 'SUI', 'NEAR', 'ADA', 'ARB', 'DOT'];
+const MAJOR_COINS = ['BTC', 'ETH', 'SOL', 'AVAX', 'LINK', 'SUI', 'NEAR', 'ADA', 'ARB', 'DOT', 'DOGE', 'BNB', 'OP'];
 const ALPHA_COINS = ['WCT', 'INIT', 'KAIA'];
 const ALL_13_COINS = [...MAJOR_COINS, ...ALPHA_COINS];
 const ALPHA_SET = new Set(ALPHA_COINS);
