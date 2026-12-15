@@ -829,8 +829,6 @@ class OrderFlowScalperV18:
             p8_sig = self.analyze_15m_pullback(symbol)
             if p8_sig:
                 return p8_sig
-            if not self.config.get("enable_1m_fallback", False):
-                return {"symbol": symbol, "signal": "WAIT", "reasons": ["Phase 8 Pure 15M_PULLBACK (1m fallback disabled)"]}
 
         current_price = float(df['Close'].iloc[-1])
         if "BTC/" in symbol and len(df) >= 6:
@@ -867,6 +865,16 @@ class OrderFlowScalperV18:
         pos_in_box   = (current_price - box_30m_low) / box_height  # 0.0 = at 30m Low, 1.0 = at 30m High
         box_range_pct = (box_height / max(current_price, 1e-9)) * 100.0
         atr_pct       = (atr / max(current_price, 1e-9)) * 100.0
+
+        # Pure Phase 8 Gate: preserve live Vol/Box radar telemetry while blocking legacy 1M_ORDERFLOW entries
+        if self.config.get("enable_15m_pullback", True) and not self.config.get("enable_1m_fallback", False):
+            return {
+                "symbol": symbol,
+                "signal": "WAIT",
+                "vol_mult": round(vol_multiple, 2),
+                "pos_in_box": round(pos_in_box * 100, 1),
+                "reasons": [f"Phase 8 Pure 15M_PULLBACK (Vol: {vol_multiple:.1f}x | Box: {pos_in_box*100:.0f}%)"]
+            }
 
         # Phase 5.3 Hard Micro-Box Immunity: Unconditionally block compressed 30m boxes (<0.55% Majors / <0.72% Alphas)
         # Eliminates 100% of micro-range stop-outs & 30m timeouts (e.g. SUI 0.39%, BTC 0.39%, ETH 0.53%)
