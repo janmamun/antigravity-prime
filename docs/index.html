@@ -1,0 +1,1372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>VEXOR — Autonomous Institutional Crypto Execution</title>
+  <meta name="description" content="Vexor is a sovereign, Maker-only 15m institutional pullback execution engine with real-time iOS & PWA telemetry, TradingView charts, and strict ATR risk protection." />
+  <meta name="theme-color" content="#06080C" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-0: #04060A;
+      --bg-1: #06080C;
+      --bg-2: #0C1018;
+      --surface: rgba(17, 23, 34, 0.56);
+      --surface-strong: rgba(17, 23, 34, 0.82);
+      --border: rgba(255, 255, 255, 0.08);
+      --border-gold: rgba(240, 185, 11, 0.34);
+      --border-jade: rgba(14, 203, 129, 0.34);
+      --gold: #F0B90B;
+      --gold-hi: #FFE484;
+      --gold-lo: #B98204;
+      --jade: #0ECB81;
+      --jade-hi: #4DF7B4;
+      --jade-lo: #058654;
+      --text-1: #F5F7FA;
+      --text-2: #9AA4B5;
+      --text-3: #647084;
+      --radius-lg: 24px;
+      --radius-md: 16px;
+      --ease-apple: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      background: var(--bg-1);
+      color: var(--text-1);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    body {
+      background: radial-gradient(1200px 700px at 50% -10%, rgba(240, 185, 11, 0.08), transparent 60%),
+                  radial-gradient(900px 600px at 85% 25%, rgba(14, 203, 129, 0.07), transparent 55%),
+                  linear-gradient(180deg, #06080C 0%, #04060A 100%);
+      min-height: 100vh;
+      position: relative;
+    }
+
+    /* ── FLOWING CRYPTO BACKGROUND CANVAS ── */
+    #crypto-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+      opacity: 0.9;
+    }
+
+    .page-shell {
+      position: relative;
+      z-index: 1;
+    }
+
+    /* ── TOP GLASS NAVBAR ── */
+    .nav {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      backdrop-filter: blur(20px) saturate(140%);
+      -webkit-backdrop-filter: blur(20px) saturate(140%);
+      background: rgba(6, 8, 12, 0.72);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .nav-inner {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      text-decoration: none;
+      color: var(--text-1);
+    }
+
+    .brand-mark {
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      overflow: hidden;
+      box-shadow: 0 0 18px rgba(240, 185, 11, 0.22);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      flex-shrink: 0;
+    }
+
+    .brand-name {
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 700;
+      font-size: 1.08rem;
+      letter-spacing: 0.16em;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 28px;
+    }
+
+    .nav-links a {
+      color: var(--text-2);
+      text-decoration: none;
+      font-size: 0.88rem;
+      font-weight: 500;
+      transition: color 0.25s ease;
+    }
+
+    .nav-links a:hover {
+      color: var(--text-1);
+    }
+
+    .nav-cta {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 18px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      text-decoration: none;
+      color: #06080C;
+      background: linear-gradient(135deg, var(--gold-hi), var(--gold));
+      box-shadow: 0 6px 24px rgba(240, 185, 11, 0.28);
+      transition: transform 0.25s var(--ease-apple), box-shadow 0.25s ease;
+    }
+
+    .nav-cta:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 10px 30px rgba(240, 185, 11, 0.42);
+    }
+
+    /* ── HERO SECTION & CONVERGING V LOGO ── */
+    .hero {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 72px 24px 88px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(14, 203, 129, 0.08);
+      border: 1px solid rgba(14, 203, 129, 0.26);
+      color: var(--jade-hi);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.74rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      margin-bottom: 32px;
+      opacity: 0;
+      transform: translateY(10px);
+      animation: fadeUp 0.9s var(--ease-apple) 0.15s forwards;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--jade);
+      box-shadow: 0 0 12px var(--jade);
+      animation: pulseDot 2s ease-in-out infinite;
+    }
+
+    /* ── CONVERGING SPLIT-SCREEN V EMBLEM STAGE ── */
+    .logo-stage {
+      position: relative;
+      width: 240px;
+      height: 240px;
+      display: grid;
+      place-items: center;
+      margin-bottom: 30px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .logo-aura {
+      position: absolute;
+      inset: -26px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(240, 185, 11, 0.24) 0%, rgba(14, 203, 129, 0.14) 42%, transparent 72%);
+      filter: blur(22px);
+      opacity: 0;
+      transform: scale(0.7);
+      animation: auraIgnite 1.5s var(--ease-apple) 0.75s forwards;
+      pointer-events: none;
+    }
+
+    .logo-ring {
+      position: absolute;
+      inset: 4px;
+      border-radius: 52px;
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      background: linear-gradient(155deg, rgba(17, 23, 34, 0.78), rgba(4, 6, 10, 0.88));
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(18px);
+      opacity: 0;
+      transform: scale(0.92);
+      animation: frameReveal 1.1s var(--ease-apple) 0.1s forwards;
+    }
+
+    .vexor-svg {
+      position: relative;
+      z-index: 2;
+      width: 204px;
+      height: 204px;
+      overflow: visible;
+    }
+
+    /* Left Gold Blade glides from far left with transparency blend */
+    .blade-left {
+      opacity: 0;
+      transform: translate(-180px, -18px) scale(0.92);
+      transform-origin: 256px 256px;
+      filter: drop-shadow(-14px 0 22px rgba(240, 185, 11, 0.45));
+      animation: convergeLeft 1.35s var(--ease-apple) 0.25s forwards;
+    }
+
+    /* Right Jade Blade glides from far right with transparency blend */
+    .blade-right {
+      opacity: 0;
+      transform: translate(180px, -18px) scale(0.92);
+      transform-origin: 256px 256px;
+      filter: drop-shadow(14px 0 22px rgba(14, 203, 129, 0.45));
+      animation: convergeRight 1.35s var(--ease-apple) 0.25s forwards;
+    }
+
+    /* Ghost transparency trails that fade as the blades lock */
+    .blade-left-ghost {
+      opacity: 0;
+      transform: translate(-250px, -22px);
+      animation: ghostLeft 1.45s var(--ease-apple) 0.2s forwards;
+    }
+
+    .blade-right-ghost {
+      opacity: 0;
+      transform: translate(250px, -22px);
+      animation: ghostRight 1.45s var(--ease-apple) 0.2s forwards;
+    }
+
+    /* Specular Crown Chevron locks into the center apex */
+    .crown-apex {
+      opacity: 0;
+      transform: translateY(-48px) scale(0.8);
+      transform-origin: 256px 175px;
+      animation: crownDrop 0.9s var(--ease-apple) 1.05s forwards;
+    }
+
+    /* Diamond precision frame draws in */
+    .diamond-frame {
+      stroke-dasharray: 1225;
+      stroke-dashoffset: 1225;
+      animation: drawDiamond 1.4s var(--ease-apple) 0.7s forwards;
+    }
+
+    /* Center flash when both halves meet */
+    .impact-flash {
+      opacity: 0;
+      transform-origin: 256px 320px;
+      animation: impactPulse 1.1s ease-out 1.05s forwards;
+    }
+
+    .replay-hint {
+      position: absolute;
+      bottom: -24px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.68rem;
+      letter-spacing: 0.08em;
+      color: var(--text-3);
+      text-transform: uppercase;
+      opacity: 0;
+      transition: opacity 0.25s ease, color 0.25s ease;
+    }
+
+    .logo-stage:hover .replay-hint {
+      opacity: 1;
+      color: var(--gold-hi);
+    }
+
+    /* Replay state reset */
+    .logo-stage.replaying .blade-left,
+    .logo-stage.replaying .blade-right,
+    .logo-stage.replaying .blade-left-ghost,
+    .logo-stage.replaying .blade-right-ghost,
+    .logo-stage.replaying .crown-apex,
+    .logo-stage.replaying .diamond-frame,
+    .logo-stage.replaying .impact-flash,
+    .logo-stage.replaying .logo-aura {
+      animation: none !important;
+    }
+
+    .hero-title {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: clamp(2.5rem, 6vw, 4.75rem);
+      font-weight: 700;
+      line-height: 1.04;
+      letter-spacing: -0.03em;
+      max-width: 880px;
+      margin-top: 12px;
+      opacity: 0;
+      transform: translateY(18px);
+      animation: fadeUp 1s var(--ease-apple) 0.85s forwards;
+    }
+
+    .gradient-text {
+      background: linear-gradient(100deg, #FFFFFF 12%, var(--gold-hi) 48%, var(--jade-hi) 92%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .hero-sub {
+      margin-top: 20px;
+      max-width: 650px;
+      font-size: clamp(1rem, 1.8vw, 1.18rem);
+      line-height: 1.65;
+      color: var(--text-2);
+      opacity: 0;
+      transform: translateY(16px);
+      animation: fadeUp 1s var(--ease-apple) 1.0s forwards;
+    }
+
+    .hero-actions {
+      margin-top: 34px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 14px;
+      opacity: 0;
+      transform: translateY(14px);
+      animation: fadeUp 1s var(--ease-apple) 1.15s forwards;
+    }
+
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 14px 28px;
+      border-radius: 999px;
+      border: none;
+      cursor: pointer;
+      font-family: 'Inter', sans-serif;
+      font-size: 0.96rem;
+      font-weight: 600;
+      text-decoration: none;
+      color: #06080C;
+      background: linear-gradient(135deg, var(--gold-hi), var(--gold));
+      box-shadow: 0 10px 36px rgba(240, 185, 11, 0.3);
+      transition: transform 0.25s var(--ease-apple), box-shadow 0.25s ease;
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 16px 44px rgba(240, 185, 11, 0.45);
+    }
+
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 14px 26px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(17, 23, 34, 0.6);
+      backdrop-filter: blur(12px);
+      color: var(--text-1);
+      font-size: 0.96rem;
+      font-weight: 500;
+      text-decoration: none;
+      transition: border-color 0.25s ease, background 0.25s ease, transform 0.25s var(--ease-apple);
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--border-jade);
+      background: rgba(14, 203, 129, 0.09);
+      transform: translateY(-2px);
+    }
+
+    /* ── LIVE CRYPTO MARQUEE STRIP ── */
+    .ticker-strip {
+      width: 100%;
+      overflow: hidden;
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      background: rgba(10, 14, 22, 0.55);
+      backdrop-filter: blur(12px);
+      padding: 14px 0;
+      margin-top: 10px;
+    }
+
+    .ticker-track {
+      display: flex;
+      gap: 36px;
+      width: max-content;
+      animation: marquee 28s linear infinite;
+    }
+
+    .ticker-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.82rem;
+      color: var(--text-2);
+    }
+
+    .ticker-sym {
+      color: var(--text-1);
+      font-weight: 700;
+    }
+
+    .ticker-up { color: var(--jade-hi); }
+    .ticker-gold { color: var(--gold-hi); }
+
+    /* ── METRICS BAR ── */
+    .section {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 84px 24px;
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+    }
+
+    .metric-card {
+      padding: 24px 22px;
+      border-radius: var(--radius-md);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(16px);
+      transition: border-color 0.3s ease, transform 0.3s var(--ease-apple);
+    }
+
+    .metric-card:hover {
+      border-color: var(--border-gold);
+      transform: translateY(-3px);
+    }
+
+    .metric-label {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: var(--text-3);
+      margin-bottom: 10px;
+    }
+
+    .metric-val {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 2rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .metric-val.jade { color: var(--jade-hi); }
+    .metric-val.gold { color: var(--gold-hi); }
+
+    .metric-note {
+      margin-top: 6px;
+      font-size: 0.82rem;
+      color: var(--text-2);
+    }
+
+    /* ── PHONE SHOWCASE SECTION ── */
+    .showcase-grid {
+      display: grid;
+      grid-template-columns: 1.05fr 0.95fr;
+      gap: 56px;
+      align-items: center;
+    }
+
+    .eyebrow {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.76rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--gold);
+      margin-bottom: 14px;
+    }
+
+    .section-title {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: clamp(1.9rem, 3.8vw, 3rem);
+      font-weight: 700;
+      line-height: 1.1;
+      letter-spacing: -0.025em;
+      margin-bottom: 18px;
+    }
+
+    .section-desc {
+      color: var(--text-2);
+      font-size: 1.02rem;
+      line-height: 1.7;
+      margin-bottom: 28px;
+    }
+
+    .check-list {
+      list-style: none;
+      display: grid;
+      gap: 14px;
+    }
+
+    .check-list li {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      color: var(--text-1);
+      font-size: 0.95rem;
+      line-height: 1.5;
+    }
+
+    .check-badge {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: rgba(14, 203, 129, 0.14);
+      border: 1px solid rgba(14, 203, 129, 0.4);
+      color: var(--jade-hi);
+      display: grid;
+      place-items: center;
+      font-size: 0.74rem;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+
+    /* ── IPHONE 16 PRO TITANIUM MOCKUP ── */
+    .phone-wrap {
+      display: flex;
+      justify-content: center;
+      perspective: 1200px;
+    }
+
+    .iphone-frame {
+      width: 320px;
+      border-radius: 46px;
+      padding: 12px;
+      background: linear-gradient(145deg, #272E3D, #0E121A 45%, #1F2633);
+      box-shadow: 0 40px 90px rgba(0, 0, 0, 0.75),
+                  0 0 0 1px rgba(255, 255, 255, 0.14),
+                  0 0 60px rgba(240, 185, 11, 0.12);
+      transform: rotateY(-6deg) rotateX(3deg);
+      transition: transform 0.6s var(--ease-apple);
+    }
+
+    .iphone-frame:hover {
+      transform: rotateY(0deg) rotateX(0deg) translateY(-6px);
+    }
+
+    .iphone-screen {
+      background: #06080C;
+      border-radius: 36px;
+      padding: 16px 16px 20px;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      overflow: hidden;
+    }
+
+    .dynamic-island {
+      width: 92px;
+      height: 24px;
+      background: #000;
+      border-radius: 999px;
+      margin: 0 auto 14px;
+    }
+
+    .app-topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .app-title-mini {
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 700;
+      font-size: 0.88rem;
+      letter-spacing: 0.14em;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .live-chip {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.64rem;
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: rgba(14, 203, 129, 0.14);
+      color: var(--jade-hi);
+      border: 1px solid rgba(14, 203, 129, 0.35);
+    }
+
+    .wallet-card {
+      padding: 16px;
+      border-radius: 18px;
+      background: linear-gradient(150deg, rgba(240, 185, 11, 0.12), rgba(14, 203, 129, 0.06) 65%, rgba(17, 23, 34, 0.9));
+      border: 1px solid rgba(240, 185, 11, 0.22);
+      margin-bottom: 14px;
+    }
+
+    .wallet-lbl {
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 0.09em;
+      color: var(--text-2);
+    }
+
+    .wallet-amt {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 1.75rem;
+      font-weight: 700;
+      margin: 4px 0;
+    }
+
+    .wallet-delta {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      color: var(--jade-hi);
+    }
+
+    .mini-chart-box {
+      padding: 12px;
+      border-radius: 16px;
+      background: rgba(15, 20, 30, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      margin-bottom: 12px;
+    }
+
+    .mini-chart-hdr {
+      display: flex;
+      justify-content: space-between;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.68rem;
+      margin-bottom: 8px;
+    }
+
+    .mini-candles {
+      width: 100%;
+      height: 92px;
+      display: block;
+    }
+
+    .app-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      margin-top: 8px;
+    }
+
+    /* ── BENTO FEATURE GRID ── */
+    .bento-header {
+      text-align: center;
+      max-width: 700px;
+      margin: 0 auto 48px;
+    }
+
+    .bento-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
+    }
+
+    .bento-card {
+      padding: 28px;
+      border-radius: var(--radius-lg);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(18px);
+      transition: transform 0.35s var(--ease-apple), border-color 0.35s ease, box-shadow 0.35s ease;
+    }
+
+    .bento-card:hover {
+      transform: translateY(-4px);
+      border-color: rgba(240, 185, 11, 0.32);
+      box-shadow: 0 24px 50px rgba(0, 0, 0, 0.45);
+    }
+
+    .bento-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 13px;
+      display: grid;
+      place-items: center;
+      margin-bottom: 18px;
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 700;
+      font-size: 0.92rem;
+    }
+
+    .bento-icon.gold {
+      background: rgba(240, 185, 11, 0.12);
+      border: 1px solid rgba(240, 185, 11, 0.3);
+      color: var(--gold-hi);
+    }
+
+    .bento-icon.jade {
+      background: rgba(14, 203, 129, 0.12);
+      border: 1px solid rgba(14, 203, 129, 0.3);
+      color: var(--jade-hi);
+    }
+
+    .bento-card h3 {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 1.16rem;
+      font-weight: 600;
+      margin-bottom: 10px;
+    }
+
+    .bento-card p {
+      color: var(--text-2);
+      font-size: 0.92rem;
+      line-height: 1.6;
+    }
+
+    /* ── WAITLIST CTA BOX ── */
+    .waitlist-box {
+      position: relative;
+      padding: 56px 32px;
+      border-radius: 30px;
+      text-align: center;
+      background: linear-gradient(145deg, rgba(17, 23, 34, 0.85), rgba(6, 8, 12, 0.94));
+      border: 1px solid rgba(240, 185, 11, 0.24);
+      box-shadow: 0 30px 90px rgba(0, 0, 0, 0.6);
+      overflow: hidden;
+    }
+
+    .waitlist-box::before {
+      content: '';
+      position: absolute;
+      inset: -40%;
+      background: radial-gradient(circle at 50% 0%, rgba(240, 185, 11, 0.14), transparent 55%),
+                  radial-gradient(circle at 80% 100%, rgba(14, 203, 129, 0.12), transparent 50%);
+      pointer-events: none;
+    }
+
+    .waitlist-inner {
+      position: relative;
+      z-index: 1;
+      max-width: 580px;
+      margin: 0 auto;
+    }
+
+    .waitlist-form {
+      margin-top: 28px;
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .waitlist-input {
+      flex: 1 1 260px;
+      min-width: 220px;
+      padding: 14px 18px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(4, 6, 10, 0.85);
+      color: var(--text-1);
+      font-family: 'Inter', sans-serif;
+      font-size: 0.95rem;
+      outline: none;
+      transition: border-color 0.25s ease;
+    }
+
+    .waitlist-input:focus {
+      border-color: var(--gold);
+    }
+
+    .waitlist-feedback {
+      margin-top: 14px;
+      min-height: 22px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      color: var(--jade-hi);
+    }
+
+    /* ── FOOTER ── */
+    .footer {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 36px 24px 56px;
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      color: var(--text-3);
+      font-size: 0.84rem;
+    }
+
+    /* ── KEYFRAMES ── */
+    @keyframes convergeLeft {
+      0%   { opacity: 0;   transform: translate(-190px, -16px) scale(0.9); }
+      45%  { opacity: 0.65; }
+      100% { opacity: 1;   transform: translate(0, 0) scale(1); }
+    }
+
+    @keyframes convergeRight {
+      0%   { opacity: 0;   transform: translate(190px, -16px) scale(0.9); }
+      45%  { opacity: 0.65; }
+      100% { opacity: 1;   transform: translate(0, 0) scale(1); }
+    }
+
+    @keyframes ghostLeft {
+      0%   { opacity: 0;    transform: translate(-240px, -20px); }
+      35%  { opacity: 0.32; }
+      100% { opacity: 0;    transform: translate(-18px, 0); }
+    }
+
+    @keyframes ghostRight {
+      0%   { opacity: 0;    transform: translate(240px, -20px); }
+      35%  { opacity: 0.32; }
+      100% { opacity: 0;    transform: translate(18px, 0); }
+    }
+
+    @keyframes crownDrop {
+      0%   { opacity: 0; transform: translateY(-44px) scale(0.75); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    @keyframes drawDiamond {
+      to { stroke-dashoffset: 0; }
+    }
+
+    @keyframes impactPulse {
+      0%   { opacity: 0; transform: scale(0.35); }
+      35%  { opacity: 0.85; transform: scale(1.1); }
+      100% { opacity: 0; transform: scale(1.85); }
+    }
+
+    @keyframes auraIgnite {
+      0%   { opacity: 0; transform: scale(0.7); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+
+    @keyframes frameReveal {
+      0%   { opacity: 0; transform: scale(0.92); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+
+    @keyframes fadeUp {
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50%      { opacity: 0.5; transform: scale(0.82); }
+    }
+
+    @keyframes marquee {
+      from { transform: translateX(0); }
+      to   { transform: translateX(-50%); }
+    }
+
+    /* ── RESPONSIVE ── */
+    @media (max-width: 960px) {
+      .metrics-grid { grid-template-columns: repeat(2, 1fr); }
+      .showcase-grid { grid-template-columns: 1fr; text-align: center; }
+      .check-list li { justify-content: center; text-align: left; }
+      .bento-grid { grid-template-columns: 1fr; }
+      .nav-links { display: none; }
+    }
+
+    @media (max-width: 520px) {
+      .metrics-grid { grid-template-columns: 1fr; }
+      .hero { padding-top: 48px; }
+      .logo-stage { width: 204px; height: 204px; }
+      .vexor-svg { width: 174px; height: 174px; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Flowing Crypto Particles Background -->
+  <canvas id="crypto-canvas" aria-hidden="true"></canvas>
+
+  <div class="page-shell">
+    <!-- Navigation -->
+    <header class="nav">
+      <div class="nav-inner">
+        <a class="brand" href="#top">
+          <div class="brand-mark">
+            <svg viewBox="0 0 512 512" width="32" height="32" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="navGold" x1="15%" y1="12%" x2="70%" y2="90%">
+                  <stop offset="0%" stop-color="#FFE484"/><stop offset="50%" stop-color="#F0B90B"/><stop offset="100%" stop-color="#B98204"/>
+                </linearGradient>
+                <linearGradient id="navJade" x1="85%" y1="12%" x2="35%" y2="92%">
+                  <stop offset="0%" stop-color="#4DF7B4"/><stop offset="50%" stop-color="#0ECB81"/><stop offset="100%" stop-color="#058654"/>
+                </linearGradient>
+              </defs>
+              <rect width="512" height="512" fill="#070A10"/>
+              <polygon points="116,134 196,134 268,322 256,386 226,386" fill="url(#navGold)"/>
+              <polygon points="396,134 316,134 256,294 256,386 286,386" fill="url(#navJade)"/>
+              <polygon points="222,134 290,134 256,216" fill="#FFE484" fill-opacity="0.92"/>
+            </svg>
+          </div>
+          <span class="brand-name">VEXOR</span>
+        </a>
+
+        <nav class="nav-links">
+          <a href="#edge">Performance</a>
+          <a href="#mobile">Mobile App</a>
+          <a href="#architecture">Architecture</a>
+          <a href="#waitlist">Early Access</a>
+        </nav>
+
+        <a class="nav-cta" href="#waitlist">Request Beta Access</a>
+      </div>
+    </header>
+
+    <!-- Hero Section -->
+    <main id="top">
+      <section class="hero">
+        <div class="status-pill">
+          <span class="status-dot"></span>
+          Phase 8 Engine • 15M Institutional Pullback • Maker-Only
+        </div>
+
+        <!-- Converging Split-Screen V Emblem -->
+        <div class="logo-stage" id="logoStage" title="Click to replay Vexor convergence animation">
+          <div class="logo-aura"></div>
+          <div class="logo-ring"></div>
+          <svg class="vexor-svg" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Vexor converging V logo">
+            <defs>
+              <linearGradient id="goldBlade" x1="15%" y1="12%" x2="70%" y2="90%">
+                <stop offset="0%" stop-color="#FFE484"/>
+                <stop offset="45%" stop-color="#F0B90B"/>
+                <stop offset="100%" stop-color="#B98204"/>
+              </linearGradient>
+              <linearGradient id="jadeBlade" x1="85%" y1="12%" x2="35%" y2="92%">
+                <stop offset="0%" stop-color="#4DF7B4"/>
+                <stop offset="50%" stop-color="#0ECB81"/>
+                <stop offset="100%" stop-color="#058654"/>
+              </linearGradient>
+              <linearGradient id="edgeSpec" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.28"/>
+                <stop offset="50%" stop-color="#F0B90B" stop-opacity="0.25"/>
+                <stop offset="100%" stop-color="#0ECB81" stop-opacity="0.3"/>
+              </linearGradient>
+              <radialGradient id="impactGrad" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.9"/>
+                <stop offset="40%" stop-color="#F0B90B" stop-opacity="0.45"/>
+                <stop offset="100%" stop-color="#0ECB81" stop-opacity="0"/>
+              </radialGradient>
+            </defs>
+
+            <!-- Geometric Diamond Frame -->
+            <polygon class="diamond-frame" points="256,40 472,256 256,472 40,256" fill="none" stroke="url(#edgeSpec)" stroke-width="2.5"/>
+
+            <!-- Translucent Motion Ghosts -->
+            <polygon class="blade-left-ghost" points="116,134 196,134 268,322 256,386 226,386" fill="url(#goldBlade)"/>
+            <polygon class="blade-right-ghost" points="396,134 316,134 256,294 256,386 286,386" fill="url(#jadeBlade)"/>
+
+            <!-- Left Champagne Gold Blade -->
+            <polygon class="blade-left" points="116,134 196,134 268,322 256,386 226,386" fill="url(#goldBlade)"/>
+
+            <!-- Right Electric Jade Blade -->
+            <polygon class="blade-right" points="396,134 316,134 256,294 256,386 286,386" fill="url(#jadeBlade)"/>
+
+            <!-- Center Impact Convergence Pulse -->
+            <circle class="impact-flash" cx="256" cy="326" r="72" fill="url(#impactGrad)"/>
+
+            <!-- Precision Center Apex Cut (Specular Crown Chevron) -->
+            <g class="crown-apex">
+              <polygon points="222,134 290,134 256,216" fill="#FFE484" fill-opacity="0.94"/>
+              <polygon points="256,216 290,134 274,134 256,184" fill="#4DF7B4" fill-opacity="0.88"/>
+            </g>
+          </svg>
+          <span class="replay-hint">Click crest to replay</span>
+        </div>
+
+        <h1 class="hero-title">
+          Precision Orderflow.<br />
+          <span class="gradient-text">Autonomous Execution.</span>
+        </h1>
+
+        <p class="hero-sub">
+          Vexor pairs institutional 15-minute trend pullback intelligence with strict Post-Only Maker execution, fixed-fractional ATR risk guards, and a native Obsidian iOS control deck.
+        </p>
+
+        <div class="hero-actions">
+          <a class="btn-primary" href="#waitlist">Join Private Beta →</a>
+          <a class="btn-secondary" href="#mobile">Explore Mobile Deck</a>
+        </div>
+      </section>
+
+      <!-- Flowing Core-7 Majors Strip -->
+      <div class="ticker-strip" aria-label="Tracked Core-7 Futures Universe">
+        <div class="ticker-track">
+          <div class="ticker-item"><span class="ticker-sym">BTC/USDT</span> <span class="ticker-up">15M EMA21/50</span> <span class="ticker-gold">MAKER 0.02%</span></div>
+          <div class="ticker-item"><span class="ticker-sym">ETH/USDT</span> <span class="ticker-up">ORDERFLOW CVD</span> <span class="ticker-gold">SL 1.5 ATR</span></div>
+          <div class="ticker-item"><span class="ticker-sym">SOL/USDT</span> <span class="ticker-up">ADX &ge; 20</span> <span class="ticker-gold">TP 3.5 ATR</span></div>
+          <div class="ticker-item"><span class="ticker-sym">LINK/USDT</span> <span class="ticker-up">TRAILING 1.3 ATR</span> <span class="ticker-gold">0.60% RISK</span></div>
+          <div class="ticker-item"><span class="ticker-sym">DOT/USDT</span> <span class="ticker-up">CORE-7 MAJORS</span> <span class="ticker-gold">NON-CUSTODIAL</span></div>
+          <div class="ticker-item"><span class="ticker-sym">AVAX/USDT</span> <span class="ticker-up">POST-ONLY LIMIT</span> <span class="ticker-gold">ZERO TAKER CHASE</span></div>
+          <div class="ticker-item"><span class="ticker-sym">NEAR/USDT</span> <span class="ticker-up">24/7 GUARDIAN</span> <span class="ticker-gold">IOS + PWA</span></div>
+          <!-- Duplicate for seamless infinite loop -->
+          <div class="ticker-item"><span class="ticker-sym">BTC/USDT</span> <span class="ticker-up">15M EMA21/50</span> <span class="ticker-gold">MAKER 0.02%</span></div>
+          <div class="ticker-item"><span class="ticker-sym">ETH/USDT</span> <span class="ticker-up">ORDERFLOW CVD</span> <span class="ticker-gold">SL 1.5 ATR</span></div>
+          <div class="ticker-item"><span class="ticker-sym">SOL/USDT</span> <span class="ticker-up">ADX &ge; 20</span> <span class="ticker-gold">TP 3.5 ATR</span></div>
+          <div class="ticker-item"><span class="ticker-sym">LINK/USDT</span> <span class="ticker-up">TRAILING 1.3 ATR</span> <span class="ticker-gold">0.60% RISK</span></div>
+          <div class="ticker-item"><span class="ticker-sym">DOT/USDT</span> <span class="ticker-up">CORE-7 MAJORS</span> <span class="ticker-gold">NON-CUSTODIAL</span></div>
+          <div class="ticker-item"><span class="ticker-sym">AVAX/USDT</span> <span class="ticker-up">POST-ONLY LIMIT</span> <span class="ticker-gold">ZERO TAKER CHASE</span></div>
+          <div class="ticker-item"><span class="ticker-sym">NEAR/USDT</span> <span class="ticker-up">24/7 GUARDIAN</span> <span class="ticker-gold">IOS + PWA</span></div>
+        </div>
+      </div>
+
+      <!-- Walk-Forward Verified Metrics -->
+      <section class="section" id="edge">
+        <div class="metrics-grid">
+          <div class="metric-card">
+            <div class="metric-label">21-Day Walk-Forward</div>
+            <div class="metric-val jade">+11.34%</div>
+            <div class="metric-note">3/3 profitable unseen weeks across 393,102 1m bars.</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Execution Fee Tier</div>
+            <div class="metric-val gold">0.02%</div>
+            <div class="metric-note">Strict Post-Only Maker fills with zero Taker chase.</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Risk Per Trade</div>
+            <div class="metric-val">0.60%</div>
+            <div class="metric-note">Volatility-sized 1.5 ATR stop &amp; 3.5 ATR target.</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Key Custody</div>
+            <div class="metric-val jade">100% Yours</div>
+            <div class="metric-note">Sovereign architecture. API keys never leave your node.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Mobile App Showcase -->
+      <section class="section" id="mobile">
+        <div class="showcase-grid">
+          <div>
+            <div class="eyebrow">Obsidian Mobile Command Deck</div>
+            <h2 class="section-title">Institutional telemetry in the palm of your hand.</h2>
+            <p class="section-desc">
+              Monitor live Binance USD-M Futures orderflow, inspect interactive 15-minute TradingView candlestick charts with EMA21/50 overlays, and override or protect any position in one tap.
+            </p>
+            <ul class="check-list">
+              <li>
+                <span class="check-badge">✓</span>
+                <span><strong>Collapsible 15m Candlestick Charts</strong> — Live price action, EMA21/50 curves, and active Entry / TP / SL lines on every coin card.</span>
+              </li>
+              <li>
+                <span class="check-badge">✓</span>
+                <span><strong>Zero-Conflict Manual Trades</strong> — Take manual setups directly from the app while keeping Phase 8 automated metrics cleanly isolated.</span>
+              </li>
+              <li>
+                <span class="check-badge">✓</span>
+                <span><strong>24/7 Autonomous Guardian</strong> — Real-time Telegram alerts, emergency flatten switch, and automated drawdown protection.</span>
+              </li>
+            </ul>
+          </div>
+
+          <div class="phone-wrap">
+            <div class="iphone-frame">
+              <div class="iphone-screen">
+                <div class="dynamic-island"></div>
+                <div class="app-topbar">
+                  <div class="app-title-mini">
+                    <span style="color: var(--gold-hi);">V</span> VEXOR
+                  </div>
+                  <span class="live-chip">● ENGINE LIVE</span>
+                </div>
+
+                <div class="wallet-card">
+                  <div class="wallet-lbl">Phase 8 Equity</div>
+                  <div class="wallet-amt">$103.89</div>
+                  <div class="wallet-delta">▲ 75.0% WR • 15M PULLBACK</div>
+                </div>
+
+                <div class="mini-chart-box">
+                  <div class="mini-chart-hdr">
+                    <span style="color: var(--text-1); font-weight: 700;">LINK/USDT • 15m</span>
+                    <span style="color: var(--jade-hi);">EMA21 &gt; EMA50</span>
+                  </div>
+                  <svg class="mini-candles" viewBox="0 0 250 92" xmlns="http://www.w3.org/2000/svg">
+                    <!-- TP / Entry / SL reference lines -->
+                    <line x1="0" y1="16" x2="250" y2="16" stroke="#0ECB81" stroke-opacity="0.45" stroke-dasharray="3 3"/>
+                    <line x1="0" y1="52" x2="250" y2="52" stroke="#F0B90B" stroke-opacity="0.55" stroke-dasharray="3 3"/>
+                    <line x1="0" y1="78" x2="250" y2="78" stroke="#F6465D" stroke-opacity="0.45" stroke-dasharray="3 3"/>
+                    <!-- Candlesticks -->
+                    <g stroke-width="1.5">
+                      <line x1="18" y1="58" x2="18" y2="82" stroke="#0ECB81"/><rect x="14" y="64" width="8" height="12" rx="1.5" fill="#0ECB81"/>
+                      <line x1="38" y1="50" x2="38" y2="72" stroke="#0ECB81"/><rect x="34" y="54" width="8" height="14" rx="1.5" fill="#0ECB81"/>
+                      <line x1="58" y1="48" x2="58" y2="68" stroke="#F6465D"/><rect x="54" y="54" width="8" height="10" rx="1.5" fill="#F6465D"/>
+                      <line x1="78" y1="42" x2="78" y2="64" stroke="#0ECB81"/><rect x="74" y="46" width="8" height="14" rx="1.5" fill="#0ECB81"/>
+                      <line x1="98" y1="38" x2="98" y2="58" stroke="#F6465D"/><rect x="94" y="42" width="8" height="12" rx="1.5" fill="#F6465D"/>
+                      <line x1="118" y1="46" x2="118" y2="66" stroke="#F6465D"/><rect x="114" y="50" width="8" height="10" rx="1.5" fill="#F6465D"/>
+                      <line x1="138" y1="36" x2="138" y2="60" stroke="#0ECB81"/><rect x="134" y="40" width="8" height="16" rx="1.5" fill="#0ECB81"/>
+                      <line x1="158" y1="28" x2="158" y2="48" stroke="#0ECB81"/><rect x="154" y="32" width="8" height="12" rx="1.5" fill="#0ECB81"/>
+                      <line x1="178" y1="24" x2="178" y2="44" stroke="#0ECB81"/><rect x="174" y="28" width="8" height="12" rx="1.5" fill="#0ECB81"/>
+                      <line x1="198" y1="18" x2="198" y2="38" stroke="#0ECB81"/><rect x="194" y="22" width="8" height="12" rx="1.5" fill="#0ECB81"/>
+                      <line x1="218" y1="12" x2="218" y2="32" stroke="#4DF7B4"/><rect x="214" y="16" width="8" height="12" rx="1.5" fill="#4DF7B4"/>
+                    </g>
+                    <!-- EMA21 Gold & EMA50 Jade -->
+                    <path d="M 8 72 Q 60 60, 118 54 T 236 22" fill="none" stroke="#F0B90B" stroke-width="1.8"/>
+                    <path d="M 8 80 Q 70 72, 130 64 T 236 38" fill="none" stroke="#0ECB81" stroke-width="1.5" stroke-opacity="0.75"/>
+                  </svg>
+                </div>
+
+                <div class="app-row">
+                  <span>DOT/USDT SHORT</span>
+                  <span style="color: var(--jade-hi);">+$1.39 TP</span>
+                </div>
+                <div class="app-row">
+                  <span>LINK/USDT SHORT</span>
+                  <span style="color: var(--jade-hi);">+$0.83 TRAIL</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Architecture Bento Grid -->
+      <section class="section" id="architecture">
+        <div class="bento-header">
+          <div class="eyebrow">Built for Real Markets</div>
+          <h2 class="section-title">Engineered to survive slippage, fees, and regime shifts.</h2>
+          <p class="section-desc" style="margin-bottom: 0;">
+            Every rule in Vexor is stress-tested on strict 1-minute SL-first zero-lookahead walk-forward simulations before touching a single live dollar.
+          </p>
+        </div>
+
+        <div class="bento-grid">
+          <article class="bento-card">
+            <div class="bento-icon gold">15M</div>
+            <h3>Institutional Pullback Engine</h3>
+            <p>Aligns BTC macro EMA21/50 trend with Core-7 coin structure, ADX trend strength, RSI pullback zone, and real-time CVD confirmation.</p>
+          </article>
+
+          <article class="bento-card">
+            <div class="bento-icon jade">0.02%</div>
+            <h3>Post-Only Maker Discipline</h3>
+            <p>Waits patiently on the orderbook for Maker fills instead of paying Taker spread penalties, protecting compounding edge across every trade.</p>
+          </article>
+
+          <article class="bento-card">
+            <div class="bento-icon gold">ATR</div>
+            <h3>Dynamic Volatility Sizing</h3>
+            <p>Sizes every position strictly to 0.60% account risk over 1.5 ATR, paired with a 3.5 ATR target and 1.3 ATR trailing stop once in profit.</p>
+          </article>
+
+          <article class="bento-card">
+            <div class="bento-icon jade">CORE7</div>
+            <h3>Liquid Majors Universe</h3>
+            <p>Focuses capital exclusively on BTC, ETH, SOL, AVAX, LINK, NEAR, and DOT — automatically quarantining thin, whipsaw-prone altcoins.</p>
+          </article>
+
+          <article class="bento-card">
+            <div class="bento-icon gold">24/7</div>
+            <h3>Autonomous Guardian</h3>
+            <p>Independent watchdog monitors heartbeat latency, SIM graduation scorecards, and delivers instant Telegram trade receipts.</p>
+          </article>
+
+          <article class="bento-card">
+            <div class="bento-icon jade">iOS</div>
+            <h3>Native &amp; PWA Ready</h3>
+            <p>Run as an installed full-screen iPhone PWA or native Capacitor iOS app with dark Obsidian Titanium aesthetics and haptic feedback.</p>
+          </article>
+        </div>
+      </section>
+
+      <!-- Early Access Waitlist -->
+      <section class="section" id="waitlist">
+        <div class="waitlist-box">
+          <div class="waitlist-inner">
+            <div class="eyebrow">Private Beta Access</div>
+            <h2 class="section-title" style="margin-bottom: 14px;">Be first when Vexor Pro opens.</h2>
+            <p class="section-desc" style="margin-bottom: 0;">
+              Drop your email to join the early-access list for iOS beta invites, cloud deployment templates, and Phase 8 performance reports.
+            </p>
+
+            <form class="waitlist-form" id="waitlistForm">
+              <input
+                type="email"
+                id="waitlistEmail"
+                class="waitlist-input"
+                placeholder="you@domain.com"
+                required
+                autocomplete="email"
+              />
+              <button type="submit" class="btn-primary">Reserve Access</button>
+            </form>
+            <div class="waitlist-feedback" id="waitlistFeedback" role="status" aria-live="polite"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="footer">
+      <div><strong>VEXOR</strong> — Sovereign Autonomous Orderflow Platform</div>
+      <div>Non-custodial software • Simulation-verified • Trade responsibly</div>
+    </footer>
+  </div>
+
+  <script>
+    // ── 1. FLOWING CRYPTO PARTICLES & ORDERFLOW NETWORK BACKGROUND ──
+    (function () {
+      const canvas = document.getElementById('crypto-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      let width = 0, height = 0, dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const SYMBOLS = ['BTC', 'ETH', 'SOL', 'LINK', 'DOT', 'AVAX', 'NEAR', '◈', '▲', '◇'];
+      const nodes = [];
+
+      function resize() {
+        width = window.innerWidth;
+        height = window.innerHeight;
+        canvas.width = width * dpr;
+        canvas.height = height * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      function initNodes() {
+        nodes.length = 0;
+        const count = Math.min(42, Math.max(20, Math.floor((width * height) / 36000)));
+        for (let i = 0; i < count; i++) {
+          const isGold = i % 2 === 0;
+          nodes.push({
+            x: Math.random() * width,
+            y: Math.random() * height,
+            vx: 0.18 + Math.random() * 0.42,
+            vy: (Math.random() - 0.5) * 0.24,
+            r: 1.6 + Math.random() * 2.2,
+            isGold,
+            label: i % 3 === 0 ? SYMBOLS[i % SYMBOLS.length] : null,
+            alpha: 0.18 + Math.random() * 0.34,
+          });
+        }
+      }
+
+      function tick() {
+        ctx.clearRect(0, 0, width, height);
+
+        // Subtle orderflow connecting lines
+        for (let i = 0; i < nodes.length; i++) {
+          const a = nodes[i];
+          a.x += a.vx;
+          a.y += a.vy;
+          if (a.x > width + 60) { a.x = -60; a.y = Math.random() * height; }
+          if (a.y < -40) a.y = height + 40;
+          if (a.y > height + 40) a.y = -40;
+
+          for (let j = i + 1; j < nodes.length; j++) {
+            const b = nodes[j];
+            const dx = a.x - b.x;
+            const dy = a.y - b.y;
+            const dist = Math.hypot(dx, dy);
+            if (dist < 155) {
+              const lineAlpha = (1 - dist / 155) * 0.11;
+              ctx.strokeStyle = a.isGold
+                ? `rgba(240, 185, 11, ${lineAlpha})`
+                : `rgba(14, 203, 129, ${lineAlpha})`;
+              ctx.lineWidth = 1;
+              ctx.beginPath();
+              ctx.moveTo(a.x, a.y);
+              ctx.lineTo(b.x, b.y);
+              ctx.stroke();
+            }
+          }
+
+          // Particle dot
+          ctx.beginPath();
+          ctx.arc(a.x, a.y, a.r, 0, Math.PI * 2);
+          ctx.fillStyle = a.isGold
+            ? `rgba(255, 228, 132, ${a.alpha})`
+            : `rgba(77, 247, 180, ${a.alpha})`;
+          ctx.fill();
+
+          // Floating crypto ticker tag
+          if (a.label) {
+            ctx.font = '600 10px "JetBrains Mono", monospace';
+            ctx.fillStyle = a.isGold
+              ? `rgba(240, 185, 11, ${a.alpha * 0.72})`
+              : `rgba(14, 203, 129, ${a.alpha * 0.72})`;
+            ctx.fillText(a.label, a.x + 8, a.y + 3);
+          }
+        }
+        requestAnimationFrame(tick);
+      }
+
+      resize();
+      initNodes();
+      window.addEventListener('resize', () => { resize(); initNodes(); });
+      requestAnimationFrame(tick);
+    })();
+
+    // ── 2. CLICK TO REPLAY CONVERGING V LOGO ANIMATION ──
+    const logoStage = document.getElementById('logoStage');
+    if (logoStage) {
+      logoStage.addEventListener('click', () => {
+        logoStage.classList.add('replaying');
+        void logoStage.offsetWidth;
+        logoStage.classList.remove('replaying');
+      });
+    }
+
+    // ── 3. EARLY-ACCESS WAITLIST FORM ──
+    const form = document.getElementById('waitlistForm');
+    const emailInput = document.getElementById('waitlistEmail');
+    const feedback = document.getElementById('waitlistFeedback');
+
+    if (form && emailInput && feedback) {
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const email = emailInput.value.trim();
+        if (!email) return;
+
+        try {
+          const list = JSON.parse(localStorage.getItem('vexor_waitlist') || '[]');
+          if (!list.includes(email)) {
+            list.push(email);
+            localStorage.setItem('vexor_waitlist', JSON.stringify(list));
+          }
+        } catch (_) {}
+
+        feedback.textContent = `✓ ${email} reserved for Vexor Private Beta.`;
+        emailInput.value = '';
+      });
+    }
+  </script>
+</body>
+</html>

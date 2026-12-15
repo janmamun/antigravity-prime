@@ -1376,6 +1376,19 @@ async def root_entry():
     )
 
 
+@app.get("/landing", include_in_schema=False)
+@app.get("/landing/", include_in_schema=False)
+async def landing_page():
+    landing_file = os.path.join(WORKSPACE, "docs", "index.html")
+    if os.path.isfile(landing_file):
+        return FileResponse(
+            landing_file,
+            media_type="text/html",
+            headers={"Cache-Control": "no-cache, no-store, must-revalidate"},
+        )
+    raise HTTPException(status_code=404, detail="Landing page not found")
+
+
 @app.get("/app", include_in_schema=False)
 async def pwa_no_slash():
     return RedirectResponse(url="/app/", status_code=307)
