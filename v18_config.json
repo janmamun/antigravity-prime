@@ -26,6 +26,7 @@
     "vol_spike_max": 5.0,
     "compounding_enabled": true,
     "enable_15m_pullback": true,
+    "enable_1m_fallback": false,
     "strict_maker_only": true,
     "pullback_15m_risk_pct": 0.6,
     "live_mode": false

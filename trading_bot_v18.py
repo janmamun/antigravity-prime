@@ -827,6 +827,8 @@ class OrderFlowScalperV18:
             p8_sig = self.analyze_15m_pullback(symbol)
             if p8_sig:
                 return p8_sig
+            if not self.config.get("enable_1m_fallback", False):
+                return {"symbol": symbol, "signal": "WAIT", "reasons": ["Phase 8 Pure 15M_PULLBACK (1m fallback disabled)"]}
 
         current_price = float(df['Close'].iloc[-1])
         if "BTC/" in symbol and len(df) >= 6:
