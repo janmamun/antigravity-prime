@@ -70,6 +70,9 @@ DEFAULT_MAJOR_COINS = [
     "ADA/USDT:USDT",
     "ARB/USDT:USDT",
     "DOT/USDT:USDT",
+    "DOGE/USDT:USDT",
+    "BNB/USDT:USDT",
+    "OP/USDT:USDT",
 ]
 
 _FILE_WRITE_LOCK = threading.Lock()
