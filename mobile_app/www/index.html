@@ -66,7 +66,7 @@
       <div class="vx-wordmark">
         <div style="font-family:'Space Grotesk',sans-serif;font-size:2rem;font-weight:700;letter-spacing:.28em;color:#F5F7FA;padding-left:.28em;">VEXOR</div>
         <div style="margin-top:8px;font-family:'JetBrains Mono',monospace;font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;color:#9AA4B5;">Autonomous Institutional Orderflow</div>
-        <div style="margin-top:24px;display:inline-flex;align-items:center;gap:8px;padding:8px 18px;border-radius:999px;background:rgba(240,185,11,.12);border:1px solid rgba(240,185,11,.35);font-family:'JetBrains Mono',monospace;font-size:.7rem;letter-spacing:.1em;color:#FFE484;text-transform:uppercase;">Tap to Enter</div>
+        <button id="vxEnterBtn" type="button" style="margin-top:28px;display:inline-flex;align-items:center;gap:10px;padding:13px 28px;border-radius:999px;border:none;background:linear-gradient(135deg,#FFE484,#F0B90B);color:#06080C;font-family:'Space Grotesk',sans-serif;font-size:.86rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;box-shadow:0 10px 32px rgba(240,185,11,.35);cursor:pointer;">Enter Vexor →</button>
       </div>
     </div>
   </div>
@@ -108,8 +108,13 @@
         sp.classList.add('vx-hide');
         setTimeout(function(){ if (sp && sp.parentNode) sp.parentNode.removeChild(sp); }, 600);
       }
-      sp.addEventListener('click', dismiss);
-      setTimeout(dismiss, 2400);
+      var enterBtn = document.getElementById('vxEnterBtn');
+      if (enterBtn) {
+        enterBtn.addEventListener('click', function(e){
+          e.stopPropagation();
+          dismiss();
+        });
+      }
     })();
   </script>
 
