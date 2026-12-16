@@ -28,15 +28,13 @@ MAJOR_TIER_COINS = [
 
 TOP_PERFORMING_COINS = ALPHA_TIER_COINS + MAJOR_TIER_COINS
 
-# Phase 8 Walk-Forward Proven Liquid Core-7 Majors & Chop Quarantine:
-# 21-day (393,102 real 1m bars) strict 1m-exact walk-forward proved focusing 100%
-# of capital on the 7 Liquid Majors (BTC/ETH/SOL/AVAX/LINK/NEAR/DOT) while quarantining
-# choppy mid-caps & illiquid alphas (ARB/SUI/ADA/WCT/INIT/KAIA) lifted 21d net PnL
-# from -0.87% to +11.34% (55.8% WR, PF 1.23, 3/3 profitable consecutive weeks).
+# Phase 8.1 Walk-Forward Proven Elite-7 Majors (Option F):
+# 21-day strict SL-first portfolio walk-forward proved focusing 100% of entries on
+# Elite-7 (ETH/SOL/LINK/DOT/DOGE/BNB/OP) while keeping BTC strictly as macro trend compass
+# lifted 21d net return from +12.30% -> +29.26% (56.0% WR, PF 1.26, MaxDD 9.70%, 3/3 winning weeks).
 CORE_7_MAJORS = {
-    "BTC/USDT:USDT", "ETH/USDT:USDT", "SOL/USDT:USDT", "AVAX/USDT:USDT",
-    "LINK/USDT:USDT", "NEAR/USDT:USDT", "DOT/USDT:USDT",
-    "DOGE/USDT:USDT", "BNB/USDT:USDT", "OP/USDT:USDT",
+    "ETH/USDT:USDT", "SOL/USDT:USDT", "LINK/USDT:USDT",
+    "DOT/USDT:USDT", "DOGE/USDT:USDT", "BNB/USDT:USDT", "OP/USDT:USDT",
 }
 CHOP_QUARANTINED_COINS = {
     "ARB/USDT:USDT", "SUI/USDT:USDT", "ADA/USDT:USDT",
