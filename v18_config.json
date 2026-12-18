@@ -26,7 +26,7 @@
     "vol_spike_max": 5.0,
     "compounding_enabled": true,
     "enable_1h_donchian": true,
-    "donchian_1h_risk_pct": 0.6,
+    "donchian_1h_risk_pct": 1.0,
     "enable_15m_pullback": false,
     "enable_1m_fallback": false,
     "strict_maker_only": true,
