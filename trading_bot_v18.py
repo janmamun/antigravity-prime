@@ -28,13 +28,13 @@ MAJOR_TIER_COINS = [
 
 TOP_PERFORMING_COINS = ALPHA_TIER_COINS + MAJOR_TIER_COINS
 
-# Phase 8.1 Walk-Forward Proven Elite-7 Majors (Option F):
-# 21-day strict SL-first portfolio walk-forward proved focusing 100% of entries on
-# Elite-7 (ETH/SOL/LINK/DOT/DOGE/BNB/OP) while keeping BTC strictly as macro trend compass
-# lifted 21d net return from +12.30% -> +29.26% (56.0% WR, PF 1.26, MaxDD 9.70%, 3/3 winning weeks).
+# Phase 8.2 Live-Validated Elite-4 Majors (Option A):
+# 63-trade live Tokyo forensic audit proved focusing 15m pullback strictly on the
+# 4 proven live winners (OP, DOGE, LINK, SOL) while raising ADX >= 25.0 & ATR% >= 0.22
+# eliminates holiday/weekend chop losses from DOT, BNB, and ETH while keeping BTC as macro compass.
 CORE_7_MAJORS = {
-    "ETH/USDT:USDT", "SOL/USDT:USDT", "LINK/USDT:USDT",
-    "DOT/USDT:USDT", "DOGE/USDT:USDT", "BNB/USDT:USDT", "OP/USDT:USDT",
+    "SOL/USDT:USDT", "LINK/USDT:USDT",
+    "DOGE/USDT:USDT", "OP/USDT:USDT",
 }
 CHOP_QUARANTINED_COINS = {
     "ARB/USDT:USDT", "SUI/USDT:USDT", "ADA/USDT:USDT",
@@ -742,7 +742,7 @@ class OrderFlowScalperV18:
         if not st or not btc_st or st["atr"] <= 0:
             return None
 
-        if st["adx"] < 20.0 or st["atr_pct"] < 0.20:
+        if st["adx"] < 25.0 or st["atr_pct"] < 0.22:
             return None
 
         side = None

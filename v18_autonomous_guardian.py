@@ -315,7 +315,10 @@ class SovereignAutonomousGuardianV18:
         and logs + sends a concise Telegram summary.
         """
         pnl_data = load_json_safe(PNL_FILE, {})
-        cfg      = load_json_safe(CONFIG_FILE, {})
+        cfg      = load_json_safe(CONFIG_FILE, None)
+        if not cfg or not isinstance(cfg, dict) or "enable_15m_pullback" not in cfg:
+            log_guardian("30m Audit Skipped config write: v18_config.json busy or incomplete on read.")
+            return
         trades   = pnl_data.get("trades", [])
         recent   = trades[-10:] if len(trades) >= 10 else trades
 
@@ -354,8 +357,11 @@ class SovereignAutonomousGuardianV18:
             cfg["vol_spike_multiplier"] = new_vol
             action_note = f"Hot streak ({recent_wr:.0f}% WR) -> Optimized Vol Spike {old_vol}x → {new_vol}x"
 
-        with open(CONFIG_FILE, "w") as f:
-            json.dump(cfg, f, indent=4)
+        if new_vol != old_vol:
+            tmp_cfg = CONFIG_FILE + ".tmp"
+            with open(tmp_cfg, "w") as f:
+                json.dump(cfg, f, indent=4)
+            os.replace(tmp_cfg, CONFIG_FILE)
 
         # Zero-Antigravity-Quota Direct Gemini API Quantitative Critique (if GEMINI_API_KEY in .env)
         ai_note = ""
