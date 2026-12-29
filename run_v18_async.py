@@ -72,6 +72,8 @@ async def main():
         # Pre-load markets once on main thread so 19 async worker threads don't race load_markets()
         await asyncio.to_thread(bot.market_exch.load_markets)
         print(f"✅ [V18] Loaded {len(bot.market_exch.markets)} Binance Futures markets.")
+        if bot.config.get("enable_dynamic_hot6", True):
+            await asyncio.to_thread(bot.refresh_dynamic_hot_universe, True)
     except Exception as e:
         print(f"⚠️ [V18] Market preload note: {e}")
 
@@ -102,6 +104,13 @@ async def main():
                 if bot.is_live and cycle % 50 == 0:
                     await asyncio.to_thread(bot.sync_live_wallet_balance)
 
+            # Phase 10: Refresh Dynamic Hot-6 trending coins every 30 minutes
+            if bot.config.get("enable_dynamic_hot6", True) and (time.time() - bot.last_hot_refresh_ts) >= 1800:
+                try:
+                    await asyncio.wait_for(asyncio.to_thread(bot.refresh_dynamic_hot_universe, False), timeout=25.0)
+                except Exception as he:
+                    print(f"⚠️ [PHASE 10 HOT-6 REFRESH] {he}")
+
             # Pre-scan BTC 5m/15m macro momentum so all 13 coins evaluate current BTC regime
             try:
                 await asyncio.wait_for(asyncio.to_thread(bot.update_btc_macro), timeout=5.0)
@@ -114,16 +123,28 @@ async def main():
             if cycle % 10 == 0:
                 mem = psutil.virtual_memory().percent
                 cb_tag = " | 🚨 CIRCUIT BREAKER" if bot.circuit_breaker_tripped else ""
+                brake_tag = f" | 🛑 3-LOSS BRAKE ({int((bot.global_pause_until - time.time())/60)}m)" if time.time() < bot.global_pause_until else ""
+                hot_tag = (
+                    f" | 🔥 Hot-6: {','.join(s.split('/')[0] for s in bot.dynamic_hot_coins)}"
+                    if bot.dynamic_hot_coins
+                    else " | 🛡️ CHOP SHIELD (0 Hot)"
+                )
                 print(f"⚡ [V18 LOOP {cycle}] Mem: {mem:.0f}% | "
                       f"Positions: {len(bot.active_sim_positions)}/{bot.config.get('max_open_positions', 3)} | "
-                      f"Wallet: ${bot.capital:.2f}{cb_tag}")
+                      f"Wallet: ${bot.capital:.2f}{hot_tag}{brake_tag}{cb_tag}")
 
             if cycle % stats_interval == 0:
                 bot.print_stats()
 
             # Scan all coins concurrently with Eco Thermal semaphore (4) & timeout guard so CPU stays cool (<3% CPU)
             sem = asyncio.Semaphore(4)
-            tasks = [scan_symbol(bot, sym, latest_prices, sem) for sym in TOP_PERFORMING_COINS]
+            scan_list = list(dict.fromkeys(
+                list(TOP_PERFORMING_COINS)
+                + list(bot.dynamic_hot_coins)
+                + list(bot.active_sim_positions.keys())
+                + list(bot.pending_maker_orders.keys())
+            ))
+            tasks = [scan_symbol(bot, sym, latest_prices, sem) for sym in scan_list]
             results = await asyncio.gather(*tasks, return_exceptions=True)
 
             # Persist live prices for zero-latency dashboard access

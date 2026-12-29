@@ -20,6 +20,7 @@ GUARDIAN_LOG    = os.path.join(WORKSPACE, "v18_guardian.log")
 PHASE5_START_TS  = "2026-12-06T23:52:56"
 PHASE52_PATCH_TS = "2026-12-07T23:55:00"
 PHASE82_START_TS = "2026-12-27T18:49:09"
+PHASE10_START_TS = "2026-12-29T16:25:00"
 
 load_dotenv(os.path.join(WORKSPACE, ".env"))
 
@@ -303,6 +304,40 @@ class SovereignAutonomousGuardianV18:
             with open(MILESTONE_FILE, "w") as f:
                 json.dump(ms_state, f, indent=2)
             log_guardian(f"Phase 8.2 5-Trade Checkpoint: {w82}W/{len(p82_trades) - w82}L PF {pf82:.2f} Net ${net82:+.4f}")
+
+        # Phase 10 Dynamic Hot-6 + 4H Chop Shield 10-Trade Checkpoint
+        p10_trades = [
+            t for t in trades
+            if t.get("strategy") == "15M_PULLBACK"
+            and str(t.get("timestamp", "")) >= PHASE10_START_TS
+        ]
+        if len(p10_trades) >= 10 and not ms_state.get("phase10_10_trades_notified"):
+            pnls10 = [float(t.get("pnl", 0)) for t in p10_trades]
+            gp10 = sum(x for x in pnls10 if x > 0)
+            gl10 = abs(sum(x for x in pnls10 if x <= 0))
+            pf10 = (gp10 / gl10) if gl10 > 1e-9 else 99.9
+            w10 = sum(1 for x in pnls10 if x > 0)
+            net10 = sum(pnls10)
+            cap10 = float(pnl_data.get("capital", 100.0))
+            verdict10 = "✅ PASSES 10-trade gate (PF >= 1.30 & net > 0)" if pf10 >= 1.30 and net10 > 0 else "⏳ Below gate (need PF >= 1.30 & net > 0)"
+            ms_msg10 = (
+                f"🏁 *PHASE 10 (HOT-6 + 4H CHOP SHIELD) — 10 SIM TRADES COMPLETE*\n"
+                f"━━━━━━━━━━━━━━━\n"
+                f"• *Record:* `{w10}W / {len(p10_trades) - w10}L` (`{w10 / len(p10_trades) * 100:.1f}% WR`)\n"
+                f"• *Profit Factor:* `{pf10:.2f}` | *Net:* `${net10:+.4f}`\n"
+                f"• *Wallet:* `${cap10:.2f}`\n"
+                f"• {verdict10}\n"
+                f"━━━━━━━━━━━━━━━\n"
+                f"Come back to Antigravity for the Phase 10 go-live review!"
+            )
+            sent_ok10 = await self.send_telegram(ms_msg10)
+            ms_state["phase10_10_trades_notified"] = True
+            ms_state["phase10_record"] = f"{w10}W/{len(p10_trades) - w10}L PF {pf10:.2f} net ${net10:+.4f}"
+            ms_state["phase10_completed_at"] = datetime.now().isoformat()
+            ms_state["phase10_telegram_sent"] = bool(sent_ok10)
+            with open(MILESTONE_FILE, "w") as f:
+                json.dump(ms_state, f, indent=2)
+            log_guardian(f"Phase 10 10-Trade Checkpoint: {w10}W/{len(p10_trades) - w10}L PF {pf10:.2f} Net ${net10:+.4f}")
 
     def format_status_report(self) -> str:
         pnl_data = load_json_safe(PNL_FILE, {})

@@ -30,6 +30,14 @@
     "enable_15m_pullback": true,
     "enable_1m_fallback": false,
     "strict_maker_only": true,
-    "pullback_15m_risk_pct": 0.6,
+    "pullback_15m_risk_pct": 0.8,
+    "enable_dynamic_hot6": true,
+    "dynamic_hot_limit": 6,
+    "dynamic_min_vol_usd": 100000000,
+    "regime_max_chop_4h": 44.0,
+    "regime_min_er_4h": 0.22,
+    "regime_max_ret24_pct": 45.0,
+    "consec_loss_brake_count": 3,
+    "consec_loss_pause_hours": 12,
     "live_mode": false
 }
