@@ -430,6 +430,7 @@ function normalizeOverview(raw) {
       exit: num(t.exit ?? t.exit_price, 0),
       result: res === 'WIN' ? 'WIN' : 'LOSS',
       reason,
+      strategy: String(t.strategy || ''),
       bankBadge: t.bank_badge || (reason.includes('BANK') ? reason.split('+').pop() : null),
       rawPnl,
       fee,
@@ -1729,6 +1730,21 @@ function formatReasonBadge(reason) {
   return `<span class="reason-badge ${cls}">${escapeHtml(shortLabel)}</span>`;
 }
 
+function formatStrategyBadge(strategy) {
+  const s = String(strategy || '').toUpperCase();
+  if (!s || s === 'LEGACY' || s === 'NONE') return '';
+  const map = {
+    '1H_RS_MOMENTUM': { label: 'S6 MOM', bg: 'rgba(56,189,248,0.16)', border: 'rgba(56,189,248,0.45)', color: '#38bdf8' },
+    '1H_LIQ_SWEEP':   { label: 'S7 SWEEP', bg: 'rgba(16,185,129,0.16)', border: 'rgba(16,185,129,0.45)', color: '#34d399' },
+    '1H_SQUEEZE_BO':  { label: 'S2 SQZ', bg: 'rgba(245,158,11,0.16)', border: 'rgba(245,158,11,0.45)', color: '#fbbf24' },
+    '15M_PULLBACK':   { label: '15M PB', bg: 'rgba(168,85,247,0.15)', border: 'rgba(168,85,247,0.4)', color: '#c084fc' },
+    '1H_DONCHIAN_20': { label: '1H DON', bg: 'rgba(148,163,184,0.15)', border: 'rgba(148,163,184,0.35)', color: '#cbd5e1' },
+    'MANUAL':         { label: 'MANUAL', bg: 'rgba(251,191,36,0.15)', border: 'rgba(251,191,36,0.35)', color: '#fcd34d' },
+  };
+  const cfg = map[s] || { label: s.replace(/_/g, ' ').slice(0, 10), bg: 'rgba(148,163,184,0.14)', border: 'rgba(148,163,184,0.3)', color: '#cbd5e1' };
+  return `<span class="tag-pill" style="background:${cfg.bg};border:1px solid ${cfg.border};color:${cfg.color};font-size:9px;padding:1px 6px;letter-spacing:0.3px">${escapeHtml(cfg.label)}</span>`;
+}
+
 function renderLedgerScreen() {
   const container = document.getElementById('ledgerContainer');
   const boardEl = document.getElementById('coinLeaderboardStrip');
@@ -1801,6 +1817,7 @@ function renderLedgerScreen() {
             <div class="ledger-sym-wrap">
               <strong style="font-family:var(--font-display);font-size:15px">${escapeHtml(t.coin)}</strong>
               <span class="tag-pill ${sideCls}">${t.side}</span>
+              ${formatStrategyBadge(t.strategy)}
               ${formatReasonBadge(t.reason)}
             </div>
             <div class="mono ${isWin ? 'text-pos' : 'text-neg'}" style="font-size:14px;font-weight:800">

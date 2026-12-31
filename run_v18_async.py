@@ -125,13 +125,15 @@ async def main():
                 cb_tag = " | 🚨 CIRCUIT BREAKER" if bot.circuit_breaker_tripped else ""
                 brake_tag = f" | 🛑 3-LOSS BRAKE ({int((bot.global_pause_until - time.time())/60)}m)" if time.time() < bot.global_pause_until else ""
                 hot_tag = (
-                    f" | 🔥 Hot-6: {','.join(s.split('/')[0] for s in bot.dynamic_hot_coins)}"
+                    f" | 🔥 CryptoHot: {','.join(s.split('/')[0] for s in bot.dynamic_hot_coins[:4])}"
                     if bot.dynamic_hot_coins
-                    else " | 🛡️ CHOP SHIELD (0 Hot)"
+                    else " | 🛡️ CHOP SHIELD"
                 )
+                rs_coins = getattr(bot, "rs_momentum_coins", [])
+                rs_tag = f" | ⚡ RS-6: {','.join(s.split('/')[0] for s in rs_coins[:6])}" if rs_coins else ""
                 print(f"⚡ [V18 LOOP {cycle}] Mem: {mem:.0f}% | "
                       f"Positions: {len(bot.active_sim_positions)}/{bot.config.get('max_open_positions', 3)} | "
-                      f"Wallet: ${bot.capital:.2f}{hot_tag}{brake_tag}{cb_tag}")
+                      f"Wallet: ${bot.capital:.2f}{hot_tag}{rs_tag}{brake_tag}{cb_tag}")
 
             if cycle % stats_interval == 0:
                 bot.print_stats()
@@ -141,6 +143,7 @@ async def main():
             scan_list = list(dict.fromkeys(
                 list(TOP_PERFORMING_COINS)
                 + list(bot.dynamic_hot_coins)
+                + list(getattr(bot, "rs_momentum_coins", []))
                 + list(bot.active_sim_positions.keys())
                 + list(bot.pending_maker_orders.keys())
             ))

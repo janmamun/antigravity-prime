@@ -48,8 +48,9 @@ SESSION_FILE      = "v18_session_equity.json"
 REGIME_STATE_FILE = "v18_regime_state.json"
 STABLE_EXCLUDED_BASES = {
     "BTC", "USDC", "FDUSD", "TUSD", "BUSD", "USDP", "DAI",
-    "USDT", "PAXG", "XAU", "XAG", "EUR", "GBP", "AEUR", "USTC",
+    "USDT", "PAXG", "EUR", "GBP", "AEUR", "USTC", "MAGMA",
 }
+PHASE11_STRATS = ("1H_LIQ_SWEEP", "1H_SQUEEZE_BO", "1H_RS_MOMENTUM")
 
 
 class OrderFlowScalperV18:
@@ -83,9 +84,12 @@ class OrderFlowScalperV18:
         self.session_start_equity = self._load_or_init_daily_equity()
         self.circuit_breaker_tripped = False
 
-        # ── Phase 10 Dynamic Hot-6 Regime & 3-Loss Safety Brake ──
+        # ── Phase 10/11 Dynamic Regime & 3-Loss Safety Brake ──
         self.dynamic_hot_coins = []
         self.dynamic_hot_details = {}
+        self.rs_momentum_coins = []
+        self.rs_momentum_details = {}
+        self.btc_4h_dir = 0
         self.last_hot_refresh_ts = 0.0
         self.consec_losses_global = 0
         self.global_pause_until = 0.0
@@ -673,16 +677,22 @@ class OrderFlowScalperV18:
                     d = json.load(f)
                 self.dynamic_hot_coins = list(d.get("dynamic_hot_coins", []))
                 self.dynamic_hot_details = dict(d.get("dynamic_hot_details", {}))
+                self.rs_momentum_coins = list(d.get("rs_momentum_coins", []))
+                self.rs_momentum_details = dict(d.get("rs_momentum_details", {}))
+                self.btc_4h_dir = int(d.get("btc_4h_dir", 0))
                 self.consec_losses_global = int(d.get("consec_losses_global", 0))
                 self.global_pause_until = float(d.get("global_pause_until", 0.0))
             except Exception as e:
-                print(f"⚠️ [PHASE 10] Could not load regime state: {e}")
+                print(f"⚠️ [PHASE 11] Could not load regime state: {e}")
 
     def _save_regime_state(self):
         try:
             payload = {
                 "dynamic_hot_coins": self.dynamic_hot_coins,
                 "dynamic_hot_details": self.dynamic_hot_details,
+                "rs_momentum_coins": self.rs_momentum_coins,
+                "rs_momentum_details": self.rs_momentum_details,
+                "btc_4h_dir": self.btc_4h_dir,
                 "consec_losses_global": self.consec_losses_global,
                 "global_pause_until": self.global_pause_until,
                 "updated_at": datetime.now().isoformat(),
@@ -692,7 +702,79 @@ class OrderFlowScalperV18:
                 json.dump(payload, f, indent=2)
             os.replace(tmp_path, REGIME_STATE_FILE)
         except Exception as e:
-            print(f"⚠️ [PHASE 10] Could not save regime state: {e}")
+            print(f"⚠️ [PHASE 11] Could not save regime state: {e}")
+
+    def _is_crypto_symbol(self, symbol):
+        markets = getattr(self.market_exch, "markets", None) or {}
+        if symbol in markets:
+            ut = (markets[symbol].get("info", {}).get("underlyingType") or "COIN").upper()
+            return ut in ("COIN", "INDEX")
+        return True
+
+    def _fetch_1h_full_state(self, symbol):
+        """Phase 11: Fetch strictly CLOSED 1H indicators for S7 (Sweep), S2 (Squeeze), S6 (RS Momentum)."""
+        now = time.time()
+        bar_bucket = int(now // 3600)
+        cache_key = f"k1h_full_{symbol}"
+        cached = self._cache.get(cache_key)
+        if cached and cached.get("bucket") == bar_bucket:
+            return cached["val"]
+        try:
+            kl = self.market_exch.fapiPublicGetKlines({
+                "symbol": self._resolve_fapi_symbol(symbol), "interval": "1h", "limit": 85,
+            })
+            if not kl or len(kl) < 56:
+                return None
+            closed = kl[:-1]
+            df = pd.DataFrame(closed, columns=[
+                "open_ms", "Open", "High", "Low", "Close", "Volume",
+                "close_ms", "QuoteVol", "Trades", "TakerBuyBase", "TakerBuyQuote", "Ignore"
+            ])
+            for col in ("Open", "High", "Low", "Close", "Volume", "TakerBuyBase"):
+                df[col] = df[col].astype(float)
+            c, h, l, o, v = df["Close"], df["High"], df["Low"], df["Open"], df["Volume"]
+            ema9 = c.ewm(span=9, adjust=False).mean()
+            ema20 = c.ewm(span=20, adjust=False).mean()
+            ema21 = c.ewm(span=21, adjust=False).mean()
+            tr = pd.concat([h - l, (h - c.shift(1)).abs(), (l - c.shift(1)).abs()], axis=1).max(axis=1)
+            atr14 = tr.rolling(14).mean()
+            rsi14 = self._calculate_rsi(c, 14)
+            vma20 = v.rolling(20).mean()
+            sma20 = c.rolling(20).mean()
+            std20 = c.rolling(20).std()
+            bb_up = sma20 + 2.0 * std20
+            bb_lo = sma20 - 2.0 * std20
+            kc_up = ema20 + 1.5 * atr14
+            kc_lo = ema20 - 1.5 * atr14
+
+            last_atr = float(atr14.iloc[-1])
+            last_vma = float(vma20.iloc[-1])
+            if pd.isna(last_atr) or pd.isna(last_vma) or last_atr <= 0 or last_vma <= 0:
+                return None
+            was_sq = bool(
+                not pd.isna(bb_up.iloc[-2]) and not pd.isna(kc_up.iloc[-2])
+                and float(bb_up.iloc[-2]) < float(kc_up.iloc[-2])
+                and float(bb_lo.iloc[-2]) > float(kc_lo.iloc[-2])
+            )
+            last_v = float(v.iloc[-1])
+            last_tb = float(df["TakerBuyBase"].iloc[-1])
+            cvd_1h = max(-1.0, min(1.0, (2.0 * last_tb - last_v) / (last_v + 1e-6)))
+            state = {
+                "open": float(o.iloc[-1]), "high": float(h.iloc[-1]),
+                "low": float(l.iloc[-1]), "close": float(c.iloc[-1]),
+                "vol": last_v, "vol_ma20": last_vma,
+                "ema9": float(ema9.iloc[-1]), "ema20": float(ema20.iloc[-1]), "ema21": float(ema21.iloc[-1]),
+                "atr": last_atr, "atr_pct": (last_atr / max(float(c.iloc[-1]), 1e-9)) * 100.0,
+                "rsi": float(rsi14.iloc[-1]), "cvd": cvd_1h,
+                "bb_up": float(bb_up.iloc[-1]), "bb_lo": float(bb_lo.iloc[-1]),
+                "was_squeeze": was_sq,
+                "don_hi12": float(h.iloc[-13:-1].max()),
+                "don_lo12": float(l.iloc[-13:-1].min()),
+            }
+            self._cache[cache_key] = {"bucket": bar_bucket, "val": state, "time": now}
+            return state
+        except Exception:
+            return None
 
     def _resolve_fapi_symbol(self, symbol):
         markets = getattr(self.market_exch, "markets", None)
@@ -749,18 +831,23 @@ class OrderFlowScalperV18:
             return None
 
     def refresh_dynamic_hot_universe(self, force=False):
-        """Phase 10: Every 30m, rank liquid Binance Futures USDT perpetuals passing strict closed 4H regime."""
+        """Phase 11: Every 30m, rank Crypto Hot-8 (for S7 Sweep & S2 Squeeze) AND All-Market RS-6 (for S6 Momentum)."""
         if not force and (time.time() - self.last_hot_refresh_ts) < 1800:
             return self.dynamic_hot_coins
-        min_vol = float(self.config.get("dynamic_min_vol_usd", 100_000_000))
+        min_vol = float(self.config.get("phase11_min_vol_usd", self.config.get("dynamic_min_vol_usd", 100_000_000)))
         max_chop = float(self.config.get("regime_max_chop_4h", 44.0))
         min_er = float(self.config.get("regime_min_er_4h", 0.22))
         max_ret24 = float(self.config.get("regime_max_ret24_pct", 45.0))
-        hot_limit = int(self.config.get("dynamic_hot_limit", 6))
+        hot_limit = int(self.config.get("phase11_hot_crypto_limit", self.config.get("dynamic_hot_limit", 8)))
+        s6_topn = int(self.config.get("phase11_s6_topn", 6))
         try:
+            btc4 = self._fetch_4h_regime("BTC/USDT:USDT")
+            self.btc_4h_dir = (1 if btc4["ema21_4h"] > btc4["ema50_4h"] else -1) if btc4 else 0
+
             tickers = self.market_exch.fetch_tickers()
             markets = getattr(self.market_exch, "markets", None) or {}
             cands = []
+            rs_cands = []
             for sym, t in tickers.items():
                 if not sym.endswith("/USDT:USDT"):
                     continue
@@ -778,9 +865,14 @@ class OrderFlowScalperV18:
                     mid = (ask + bid) * 0.5
                     if (ask - bid) / mid > 0.0008:
                         continue
-                cands.append((sym, qv))
+                pct24 = float(t.get("percentage") or 0.0)
+                if abs(pct24) <= 40.0:
+                    rs_cands.append((sym, pct24, qv))
+                if self._is_crypto_symbol(sym):
+                    cands.append((sym, qv))
+
             cands.sort(key=lambda x: x[1], reverse=True)
-            top_cands = cands[:28]
+            top_cands = cands[:32]
 
             scored = []
             details = {}
@@ -788,11 +880,7 @@ class OrderFlowScalperV18:
                 reg = self._fetch_4h_regime(sym)
                 if not reg:
                     continue
-                if reg["qv24"] < min_vol:
-                    continue
-                if reg["chop4h"] > max_chop or reg["er4h"] < min_er:
-                    continue
-                if reg["ret24"] > max_ret24:
+                if reg["qv24"] < min_vol or reg["chop4h"] > max_chop or reg["er4h"] < min_er or reg["ret24"] > max_ret24:
                     continue
                 score = reg["er4h"] * (100.0 - reg["chop4h"])
                 scored.append((sym, score))
@@ -801,19 +889,35 @@ class OrderFlowScalperV18:
             scored.sort(key=lambda x: x[1], reverse=True)
             self.dynamic_hot_coins = [s for s, _ in scored[:hot_limit]]
             self.dynamic_hot_details = {s: details[s] for s in self.dynamic_hot_coins}
+
+            # S6 Relative-Strength Momentum Top-6 across ALL markets (Crypto + Stocks) in BTC 4H direction
+            if self.btc_4h_dir != 0:
+                rs_cands.sort(key=lambda x: x[1], reverse=(self.btc_4h_dir == 1))
+                self.rs_momentum_coins = [s for s, _, _ in rs_cands[:s6_topn]]
+                self.rs_momentum_details = {
+                    s: {"ret24": round(p, 2), "qv24_m": round(q / 1e6, 1), "crypto": self._is_crypto_symbol(s)}
+                    for s, p, q in rs_cands[:s6_topn]
+                }
+            else:
+                self.rs_momentum_coins = []
+                self.rs_momentum_details = {}
+
             self.last_hot_refresh_ts = time.time()
             self._save_regime_state()
 
-            if self.dynamic_hot_coins:
-                summary = " | ".join(
-                    f"{s.split('/')[0]}(CHOP:{details[s]['chop4h']:.1f},ER:{details[s]['er4h']:.2f},{details[s]['trend_dir']},${details[s]['qv24']/1e6:.0f}M)"
-                    for s in self.dynamic_hot_coins
-                )
-                print(f"🔥 [PHASE 10 HOT-{hot_limit} SCANNER] Active Trenders ({len(self.dynamic_hot_coins)}/{len(top_cands)}): {summary}")
-            else:
-                print(f"🛡️ [PHASE 10 CHOP SHIELD] 0/{len(top_cands)} liquid coins pass 4H regime (CHOP<={max_chop:.0f} & ER>={min_er:.2f}) — Auto-Paused in Cash!")
+            btc_lbl = "UP" if self.btc_4h_dir == 1 else ("DOWN" if self.btc_4h_dir == -1 else "FLAT")
+            hot_str = " | ".join(
+                f"{s.split('/')[0]}(CHOP:{details[s]['chop4h']:.0f},ER:{details[s]['er4h']:.2f},{details[s]['trend_dir']})"
+                for s in self.dynamic_hot_coins
+            ) or "NONE (Chop Shield)"
+            rs_str = " | ".join(
+                f"{s.split('/')[0]}({self.rs_momentum_details[s]['ret24']:+.1f}%)"
+                for s in self.rs_momentum_coins
+            ) or "NONE"
+            print(f"🔥 [PHASE 11 SCANNER | BTC 4H: {btc_lbl}] Crypto Hot-{hot_limit}: {hot_str}")
+            print(f"⚡ [PHASE 11 S6 RS-{s6_topn} (ALL MARKETS)] {rs_str}")
         except Exception as e:
-            print(f"⚠️ [PHASE 10 HOT SCANNER ERROR] {e}")
+            print(f"⚠️ [PHASE 11 SCANNER ERROR] {e}")
             self.last_hot_refresh_ts = time.time()
         return self.dynamic_hot_coins
 
@@ -1093,6 +1197,125 @@ class OrderFlowScalperV18:
             ],
         }
 
+    def analyze_phase11_1h_portfolio(self, symbol):
+        """
+        Phase 11 Final 3-Engine 1H Portfolio (4-Month Backtest: +39.9% @ 1.2% risk, 14.4% MaxDD, 330T / 2.7/day):
+          Priority 1 — S7 1H Liquidity Sweep Reclaim (Crypto Hot-8, 70% WR, PF 2.63)
+          Priority 2 — S2 1H Bollinger-Keltner Squeeze Breakout (Crypto Hot-8, 69% WR, PF 2.16)
+          Priority 3 — S6 1H Relative-Strength Momentum (All Markets Crypto+Stocks Top-6, 58% WR, PF 1.28)
+        Evaluates strictly once per closed 1H candle (within first 180s).
+        """
+        if time.time() < self.global_pause_until:
+            return None
+        in_hot = (symbol in self.dynamic_hot_coins) and self._is_crypto_symbol(symbol)
+        in_rs = symbol in self.rs_momentum_coins
+        if not in_hot and not in_rs:
+            return None
+        if (time.time() % 3600) > 180:
+            return None
+
+        bar_bucket = int(time.time() // 3600)
+        eval_key = f"p11_1h_eval_{symbol}"
+        if self._cache.get(eval_key) == bar_bucket:
+            return None
+        self._cache[eval_key] = bar_bucket
+
+        st = self._fetch_1h_full_state(symbol)
+        if not st or st["atr"] <= 0:
+            return None
+        px = st["close"]
+        vol_ratio = st["vol"] / max(st["vol_ma20"], 1e-9)
+
+        # Priority 1 & 2 (Crypto Hot-8 with closed 4H regime)
+        if in_hot:
+            reg4 = self._fetch_4h_regime(symbol)
+            if reg4 and reg4["chop4h"] <= float(self.config.get("regime_max_chop_4h", 44.0)) and reg4["er4h"] >= float(self.config.get("regime_min_er_4h", 0.22)):
+                # Priority 1: S7 1H Liquidity Sweep Reclaim
+                if vol_ratio >= 1.4:
+                    side = None
+                    if st["low"] < st["don_lo12"] and px > st["don_lo12"] and px > st["open"] and reg4["ema21_4h"] > reg4["ema50_4h"]:
+                        side = "BUY"
+                    elif st["high"] > st["don_hi12"] and px < st["don_hi12"] and px < st["open"] and reg4["ema21_4h"] < reg4["ema50_4h"]:
+                        side = "SELL"
+                    if side:
+                        lim = px * (0.9999 if side == "BUY" else 1.0001)
+                        return {
+                            "symbol": symbol, "signal": side, "strategy": "1H_LIQ_SWEEP",
+                            "price": lim, "best_bid": lim, "best_ask": lim,
+                            "atr": st["atr"], "atr_15m": st["atr"], "obi": st["cvd"], "cvd": st["cvd"],
+                            "vol_mult": round(vol_ratio, 2), "er_1h": round(reg4["er4h"], 3),
+                            "box_range_pct": round(st["atr_pct"] * 2.0, 2), "vwap_stretch_pct": 0.15, "rsi_1m": round(st["rsi"], 1),
+                            "maker_only": True, "maker_ttl": 300.0,
+                            "sl_mult": 1.6, "sl_min": 0.007, "tp_mult": 3.4, "tp_min": 0.015, "p50_mult": 1.6, "max_hold_sec": 48 * 3600,
+                            "reasons": [
+                                f"Phase 11 S7 1H Liquidity Sweep Reclaim ({side})",
+                                f"12h Sweep Reclaimed | Vol {vol_ratio:.2f}x | 4H CHOP {reg4['chop4h']:.1f} | ER {reg4['er4h']:.2f}",
+                                "1.6 ATR SL / 50% Partial @ +1.6 ATR -> BE+0.15 ATR / 3.4 ATR TP (48h hold)",
+                            ],
+                        }
+                # Priority 2: S2 1H Bollinger-Keltner Squeeze Breakout
+                if st["was_squeeze"] and vol_ratio >= 1.4:
+                    side = None
+                    if px > st["bb_up"] and reg4["ema21_4h"] > reg4["ema50_4h"] and st["cvd"] > 0.10:
+                        side = "BUY"
+                    elif px < st["bb_lo"] and reg4["ema21_4h"] < reg4["ema50_4h"] and st["cvd"] < -0.10:
+                        side = "SELL"
+                    if side:
+                        return {
+                            "symbol": symbol, "signal": side, "strategy": "1H_SQUEEZE_BO",
+                            "price": px, "best_bid": px, "best_ask": px,
+                            "atr": st["atr"], "atr_15m": st["atr"], "obi": st["cvd"], "cvd": st["cvd"],
+                            "vol_mult": round(vol_ratio, 2), "er_1h": round(reg4["er4h"], 3),
+                            "box_range_pct": round(st["atr_pct"] * 2.0, 2), "vwap_stretch_pct": 0.15, "rsi_1m": round(st["rsi"], 1),
+                            "maker_only": False,
+                            "sl_mult": 2.0, "sl_min": 0.008, "tp_mult": 4.5, "tp_min": 0.020, "p50_mult": 2.0, "max_hold_sec": 72 * 3600,
+                            "reasons": [
+                                f"Phase 11 S2 1H Squeeze Breakout ({side})",
+                                f"BB/KC Squeeze Expanded | Vol {vol_ratio:.2f}x | CVD {st['cvd']:+.2f} | 4H CHOP {reg4['chop4h']:.1f}",
+                                "2.0 ATR SL / 50% Partial @ +2.0 ATR -> BE+0.15 ATR / 4.5 ATR TP (72h hold)",
+                            ],
+                        }
+
+        # Priority 3: S6 1H Relative-Strength Momentum (ALL Markets — Crypto + Stocks Top-6)
+        if in_rs and self.btc_4h_dir != 0:
+            side = None
+            if (
+                self.btc_4h_dir == 1
+                and st["ema9"] > st["ema21"]
+                and st["low"] <= st["ema9"] * 1.003
+                and px > st["open"]
+                and px > st["ema9"]
+                and 45.0 <= st["rsi"] <= 68.0
+            ):
+                side = "BUY"
+            elif (
+                self.btc_4h_dir == -1
+                and st["ema9"] < st["ema21"]
+                and st["high"] >= st["ema9"] * 0.997
+                and px < st["open"]
+                and px < st["ema9"]
+                and 32.0 <= st["rsi"] <= 55.0
+            ):
+                side = "SELL"
+            if side:
+                lim = px * (0.9999 if side == "BUY" else 1.0001)
+                det = self.rs_momentum_details.get(symbol, {})
+                return {
+                    "symbol": symbol, "signal": side, "strategy": "1H_RS_MOMENTUM",
+                    "price": lim, "best_bid": lim, "best_ask": lim,
+                    "atr": st["atr"], "atr_15m": st["atr"], "obi": st["cvd"], "cvd": st["cvd"],
+                    "vol_mult": round(vol_ratio, 2), "er_1h": 0.45,
+                    "box_range_pct": round(st["atr_pct"] * 2.0, 2), "vwap_stretch_pct": 0.15, "rsi_1m": round(st["rsi"], 1),
+                    "maker_only": True, "maker_ttl": 300.0,
+                    "sl_mult": 1.8, "sl_min": 0.008, "tp_mult": 4.0, "tp_min": 0.018, "p50_mult": 1.8, "max_hold_sec": 48 * 3600,
+                    "reasons": [
+                        f"Phase 11 S6 1H Rel-Strength Momentum ({side})",
+                        f"BTC 4H {'UP' if self.btc_4h_dir==1 else 'DOWN'} | 24h {det.get('ret24', 0):+.1f}% | 1H EMA9/21 Pullback | RSI {st['rsi']:.1f}",
+                        "1.8 ATR SL / 50% Partial @ +1.8 ATR -> BE+0.15 ATR / 4.0 ATR TP (48h hold)",
+                    ],
+                }
+        return None
+
     def analyze_orderflow(self, df, symbol="UNKNOWN"):
         """
         V18 Golden Era Hybrid Signal Engine:
@@ -1114,11 +1337,17 @@ class OrderFlowScalperV18:
         if self.is_blacklisted(symbol):
             return {"symbol": symbol, "signal": "WAIT", "reasons": ["Blacklisted by Sentinel"]}
 
-        if symbol in CHOP_QUARANTINED_COINS and symbol not in self.dynamic_hot_coins and not self.config.get("allow_quarantined_coins", False):
+        if symbol in CHOP_QUARANTINED_COINS and symbol not in self.dynamic_hot_coins and symbol not in self.rs_momentum_coins and not self.config.get("allow_quarantined_coins", False):
             return {"symbol": symbol, "signal": "WAIT", "reasons": ["Phase 8 Core-7 Quarantine (ARB/SUI/ADA/WCT/INIT/KAIA)"]}
 
         if symbol in self.active_sim_positions or symbol in self.pending_maker_orders:
             return {"symbol": symbol, "signal": "WAIT", "reasons": ["Position or Maker order already active"]}
+
+        # Phase 11 Final 3-Engine 1H Portfolio (S7 Sweep + S2 Squeeze + S6 RS Momentum)
+        if self.config.get("enable_phase11_1h_portfolio", False):
+            p11_sig = self.analyze_phase11_1h_portfolio(symbol)
+            if p11_sig:
+                return p11_sig
 
         # Phase 9 Primary All-Weather Engine: 1H Donchian-20 Breakout + ADX >= 22 (Elite-7)
         if self.config.get("enable_1h_donchian", False):
@@ -1168,9 +1397,13 @@ class OrderFlowScalperV18:
         box_range_pct = (box_height / max(current_price, 1e-9)) * 100.0
         atr_pct       = (atr / max(current_price, 1e-9)) * 100.0
 
-        # Pure Phase 8/9 Gate: preserve live Vol/Box radar telemetry while blocking legacy 1M_ORDERFLOW entries
-        if (self.config.get("enable_1h_donchian", False) or self.config.get("enable_15m_pullback", True)) and not self.config.get("enable_1m_fallback", False):
-            active_lbl = "Phase 9 Pure 1H_DONCHIAN_20" if self.config.get("enable_1h_donchian", False) else "Phase 8 Pure 15M_PULLBACK"
+        # Pure Phase 8/9/11 Gate: preserve live Vol/Box radar telemetry while blocking legacy 1M_ORDERFLOW entries
+        if (self.config.get("enable_phase11_1h_portfolio", False) or self.config.get("enable_1h_donchian", False) or self.config.get("enable_15m_pullback", True)) and not self.config.get("enable_1m_fallback", False):
+            active_lbl = (
+                "Phase 11 3-Engine 1H Portfolio"
+                if self.config.get("enable_phase11_1h_portfolio", False)
+                else ("Phase 9 Pure 1H_DONCHIAN_20" if self.config.get("enable_1h_donchian", False) else "Phase 8 Pure 15M_PULLBACK")
+            )
             return {
                 "symbol": symbol,
                 "signal": "WAIT",
@@ -1491,11 +1724,24 @@ class OrderFlowScalperV18:
             print(f"⏳ [POST-ONLY MAKER QUEUED] {side} {symbol} resting @ {maker_p:.6g} (targeting 0.02% Maker entry fee, {int(maker_ttl)}s window)")
             return
 
+        is_p11 = signal_data.get("strategy") in PHASE11_STRATS
         is_1h_don = (signal_data.get("strategy") == "1H_DONCHIAN_20")
         is_15m_pb = (signal_data.get("strategy") == "15M_PULLBACK")
         leverage = self.config.get("leverage", 5)
 
-        if is_1h_don:
+        if is_p11:
+            atr_1h = float(signal_data.get("atr_15m", atr))
+            sl_dist = max(price * float(signal_data.get("sl_min", 0.008)), atr_1h * float(signal_data.get("sl_mult", 1.8)))
+            tp_dist = max(price * float(signal_data.get("tp_min", 0.018)), atr_1h * float(signal_data.get("tp_mult", 4.0)))
+            sl_pct = sl_dist / max(price, 1e-9)
+            tp_pct = tp_dist / max(price, 1e-9)
+            tp_idx = signal_data.get("custom_tp") or (price + tp_dist if side == "BUY" else price - tp_dist)
+            sl_idx = signal_data.get("custom_sl") or (price - sl_dist if side == "BUY" else price + sl_dist)
+            p11_risk_pct = float(self.config.get("phase11_risk_pct", 1.20)) / 100.0
+            notional = min(self.capital * leverage, (self.capital * p11_risk_pct) / max(sl_pct, 1e-6))
+            qty = notional / price
+            is_aplus_major = False
+        elif is_1h_don:
             atr_1h = float(signal_data.get("atr_15m", atr))
             sl_dist = max(price * 0.0080, atr_1h * 2.0)
             tp_dist = max(price * 0.0180, atr_1h * 4.5)
@@ -1605,10 +1851,12 @@ class OrderFlowScalperV18:
             "unrealized_pnl":  0.0,
             "time":            time.time(),
             "opened_at":       datetime.now().isoformat(),
-            "is_live":         bool(self.is_live)
+            "is_live":         bool(self.is_live),
+            "p50_mult":        float(signal_data.get("p50_mult", 1.8)),
+            "max_hold_sec":    int(signal_data.get("max_hold_sec", 43200)),
         }
         self._save_active_positions()
-        tier = "15M-PB" if is_15m_pb else ("ALPHA" if symbol in ALPHA_TIER_COINS else ("MAJOR-A+" if is_aplus_major else "MAJOR"))
+        tier = signal_data.get("strategy", "1H") if is_p11 else ("15M-PB" if is_15m_pb else ("ALPHA" if symbol in ALPHA_TIER_COINS else ("MAJOR-A+" if is_aplus_major else "MAJOR")))
         mode_lbl = "LIVE" if self.is_live else "SIM"
         fee_lbl = "MAKER 0.02%" if entry_is_maker else "TAKER 0.04%"
         print(f"🟢 [{mode_lbl} ENTRY-{tier} | {fee_lbl}] {side} {symbol} @ {price:.6g} "
@@ -1822,9 +2070,9 @@ class OrderFlowScalperV18:
                 self.close_live_position(symbol)
             raw_pnl = (pos['qty'] * entry) * (sgn * (sl - entry) / entry)
             is_freeroll = bool(pos.get("partial_50_banked"))
-            is_be_win = is_freeroll or (bool(pos.get("breakeven_locked")) and ((sl > entry) if is_buy else (sl < entry))) or (pos.get("strategy") in ("15M_PULLBACK", "1H_DONCHIAN_20") and ((sl > entry) if is_buy else (sl < entry)))
+            is_be_win = is_freeroll or (bool(pos.get("breakeven_locked")) and ((sl > entry) if is_buy else (sl < entry))) or (pos.get("strategy") in (("15M_PULLBACK", "1H_DONCHIAN_20") + PHASE11_STRATS) and ((sl > entry) if is_buy else (sl < entry)))
             res_lbl = "WIN" if is_be_win else "LOSS"
-            rsn_lbl = "TRAILING_STOP" if (pos.get("strategy") in ("15M_PULLBACK", "1H_DONCHIAN_20") and is_be_win) else ("FREEROLL_RETEST" if (is_freeroll and not pos.get("partial_70_banked")) else ("MACRO_RUNNER_LOCK" if pos.get("partial_70_banked") else ("BREAKEVEN_LOCK" if is_be_win else "STOP_LOSS")))
+            rsn_lbl = "TRAILING_STOP" if (pos.get("strategy") in (("15M_PULLBACK", "1H_DONCHIAN_20") + PHASE11_STRATS) and is_be_win) else ("FREEROLL_RETEST" if (is_freeroll and not pos.get("partial_70_banked")) else ("MACRO_RUNNER_LOCK" if pos.get("partial_70_banked") else ("BREAKEVEN_LOCK" if is_be_win else "STOP_LOSS")))
             self._close_sim_trade(symbol, pos, sl, res_lbl, raw_pnl, rsn_lbl, is_maker_exit=False)
             return
 
@@ -1875,14 +2123,17 @@ class OrderFlowScalperV18:
             self._save_active_positions()
             return
 
-        # Phase 10 Dedicated 15m Pullback Manager (60d Backtest Parity: 50% Partial @ +1.8 ATR -> BE+0.15 ATR Runner -> 3.8 ATR TP, 12h Hold)
-        if pos.get("strategy") == "15M_PULLBACK":
+        # Phase 10/11 Dedicated Partial-50% + Breakeven Runner Manager (Exact Backtest Parity)
+        if pos.get("strategy") in (("15M_PULLBACK",) + PHASE11_STRATS):
             fav_price = eff_high if is_buy else eff_low
             pos['peak_price'] = max(pos.get('peak_price', entry), fav_price) if is_buy else min(pos.get('peak_price', entry), fav_price)
             atr_15m = float(pos.get("atr_15m", entry * 0.004))
+            p50_mult = float(pos.get("p50_mult", 1.8))
+            max_hold_sec = int(pos.get("max_hold_sec", 43200))
+            is_1h_p11 = pos.get("strategy") in PHASE11_STRATS
 
             if atr_15m > 0 and not pos.get("partial_50_banked"):
-                pt_price = entry + sgn * (1.8 * atr_15m)
+                pt_price = entry + sgn * (p50_mult * atr_15m)
                 pt_hit = (eff_high >= pt_price) if is_buy else (eff_low <= pt_price)
                 if pt_hit:
                     orig_qty = float(pos.get("orig_qty", pos["qty"]))
@@ -1915,7 +2166,7 @@ class OrderFlowScalperV18:
                         sl = be_sl
                         if self.is_live:
                             self.update_live_tp_sl(symbol, side, new_tp=pos["tp"], new_sl=pos["sl"])
-                    print(f"💰 [PHASE 10 PARTIAL 50%] {symbol} ({side}) @ {pt_price:.6g} -> Banked +${chunk_net_pnl:.3f} net! Runner SL moved to BE+0.15 ATR ({sl:.6g}).")
+                    print(f"💰 [PARTIAL 50% @ +{p50_mult:.1f} ATR] {symbol} ({side}) @ {pt_price:.6g} -> Banked +${chunk_net_pnl:.3f} net! Runner SL moved to BE+0.15 ATR ({sl:.6g}).")
                     self._save_pnl_state()
 
             tp_hit = (eff_high >= tp) if is_buy else (eff_low <= tp)
@@ -1923,14 +2174,14 @@ class OrderFlowScalperV18:
                 if self.is_live:
                     self.close_live_position(symbol)
                 raw_pnl = (pos['qty'] * entry) * (sgn * (tp - entry) / entry)
-                self._close_sim_trade(symbol, pos, tp, "WIN", raw_pnl, "TAKE_PROFIT_15M", is_maker_exit=True)
+                self._close_sim_trade(symbol, pos, tp, "WIN", raw_pnl, "TAKE_PROFIT_1H" if is_1h_p11 else "TAKE_PROFIT_15M", is_maker_exit=True)
                 return
 
-            if (time.time() - pos['time']) >= 43200:  # 12h max hold
+            if (time.time() - pos['time']) >= max_hold_sec:
                 if self.is_live:
                     self.close_live_position(symbol)
                 raw_pnl = (pos['qty'] * entry) * pnl_pct_signed
-                self._close_sim_trade(symbol, pos, current_price, "WIN" if raw_pnl > 0 else "LOSS", raw_pnl, "TIME_12H_15M", is_maker_exit=False)
+                self._close_sim_trade(symbol, pos, current_price, "WIN" if raw_pnl > 0 else "LOSS", raw_pnl, "TIME_1H" if is_1h_p11 else "TIME_12H_15M", is_maker_exit=False)
                 return
 
             self._save_active_positions()

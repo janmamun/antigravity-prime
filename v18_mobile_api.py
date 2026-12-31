@@ -552,6 +552,7 @@ def _normalize_trade_record(t: Dict[str, Any], alpha_set: set) -> Dict[str, Any]
         "exit": float(t.get("exit", 0.0) or 0.0),
         "result": res,
         "reason": reason,
+        "strategy": str(t.get("strategy") or "LEGACY"),
         "bank_badge": bank_badge,
         "raw_pnl": raw_pnl,
         "gross_pnl": raw_pnl,
